@@ -1,0 +1,51 @@
+# Entorno del backend con un comando:  docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
+# Copia .env.example a .env antes. PostgreSQL, Garage y Mailpit solo escuchan en 127.0.0.1.
+name: flt-back
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-flt}
+      POSTGRES_USER: ${POSTGRES_USER:-flt}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?Define GARAGE_RPC_SECRET en .env}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?Define GARAGE_ADMIN_TOKEN en .env}
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - garage-meta:/var/lib/garage/meta
+      - garage-data:/var/lib/garage/data
+    ports: ["127.0.0.1:3900:3900"]
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  api:
+    build: ..
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Flt: Host=postgres;Port=5432;Database=${POSTGRES_DB:-flt};Username=${POSTGRES_USER:-flt};Password=${POSTGRES_PASSWORD}
+      Database__MigrarAlIniciar: "true"
+      Cors__Origenes__0: ${CORS_ORIGEN:-http://localhost:3000}
+    ports: ["5080:8080"]
+
+volumes:
+  postgres-data:
+  garage-meta:
+  garage-data:

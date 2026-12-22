@@ -1,0 +1,18 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+*.db
+*.db-shm
+*.db-wal
+
+# Secretos y entorno
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+
+.idea/
+.vscode/
