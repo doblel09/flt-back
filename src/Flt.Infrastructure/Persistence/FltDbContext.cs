@@ -1,4 +1,5 @@
 using Flt.Domain;
+using Flt.Domain.Agenda;
 using Flt.Domain.Availability;
 using Flt.Domain.Settings;
 using Flt.Infrastructure.Identity;
@@ -19,6 +20,8 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<AvailabilityBlock> AvailabilityBlocks => Set<AvailabilityBlock>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+    public DbSet<SlotHold> SlotHolds => Set<SlotHold>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -100,6 +103,26 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Bank).HasMaxLength(BankAccount.MaxBankLength).IsRequired();
             e.Property(x => x.Number).HasMaxLength(BankAccount.MaxNumberLength).IsRequired();
             e.Property(x => x.Holder).HasMaxLength(BankAccount.MaxHolderLength).IsRequired();
+        });
+
+        modelBuilder.Entity<Appointment>(e =>
+        {
+            e.ToTable("Appointments");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Area).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            // Lo que se consulta: las citas de un área en un rango de horas.
+            e.HasIndex(x => new { x.Area, x.StartUtc });
+        });
+
+        modelBuilder.Entity<SlotHold>(e =>
+        {
+            e.ToTable("SlotHolds");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Area).HasConversion<string>().HasMaxLength(16).IsRequired();
+            // Un apartado vencido se conserva un rato: confirmarlo después sirve para decir que la hora se ocupó (BOT-07).
+            // Por eso el índice no es único: CIT-05 lo garantiza el candado por área.
+            e.HasIndex(x => new { x.Area, x.StartUtc });
         });
 
         modelBuilder.Entity<AvailabilityBlock>(e =>

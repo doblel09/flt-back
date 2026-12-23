@@ -1,0 +1,234 @@
+using System.Globalization;
+using System.Net;
+using Flt.Application.Availability;
+using Flt.Application.Common;
+using Flt.Application.Settings;
+using Flt.Application.Visits;
+using Flt.Domain;
+using Flt.Domain.Agenda;
+using Flt.Domain.Availability;
+using Flt.Domain.Settings;
+using Flt.Domain.Visits;
+using Microsoft.Extensions.Logging;
+
+namespace Flt.Application.Agenda;
+
+public sealed class AgendaService(
+    IAgendaStore store, IAvailabilityStore availability, ISettingsStore settings, IVisitQuoteService quotes, ITravelTimeProvider travel,
+    IClock clock, ILogger<AgendaService> logger) : IAgendaService
+{
+    private sealed record BusyTravel(int Start, int End, int TravelMinutes);
+
+    private sealed record PlanDay(DateOnly Date, IReadOnlyList<int> Starts, IReadOnlyList<BusyTravel> Busy);
+
+    // La fecha de hoy es la de Santo Domingo, no la de UTC.
+    private DateOnly Today => DateOnly.FromDateTime(clock.SantoDomingoNow.DateTime);
+
+    public async Task<SlotsDto> FindSlotsAsync(Area area, FindSlotsRequest request, CancellationToken cancellationToken)
+    {
+        var quote = await quotes.QuoteAsync(new QuoteVisitRequest(request.Latitude, request.Longitude), cancellationToken);
+        if (quote.Status != nameof(VisitQuoteStatus.Covered)) return new SlotsDto(quote.Status, EmptyDays());
+
+        var rates = await settings.GetRatesAsync(cancellationToken);
+        var plan = await PlanAsync(area, new GeoPoint(request.Latitude!.Value, request.Longitude!.Value), rates, null, cancellationToken);
+        return plan is null ? new SlotsDto(nameof(VisitQuoteStatus.Unavailable), EmptyDays()) : new SlotsDto(quote.Status, ToDtos(plan));
+    }
+
+    public async Task<HoldDto> HoldAsync(Area area, HoldSlotRequest request, CancellationToken cancellationToken)
+    {
+        var (date, minute) = ParseSlot(request.Date, request.Start);
+        var point = new GeoPoint(request.Latitude!.Value, request.Longitude!.Value);
+        var quote = await quotes.QuoteAsync(new QuoteVisitRequest(point.Latitude, point.Longitude), cancellationToken);
+        if (quote.Status != nameof(VisitQuoteStatus.Covered)) throw Unavailable(EmptyDays());
+
+        var rates = await settings.GetRatesAsync(cancellationToken);
+        await using var scope = await store.BeginExclusiveAsync(area, cancellationToken);
+        await store.DeleteExpiredHoldsAsync(area, clock.UtcNow.UtcDateTime, cancellationToken);
+
+        if (request.ReplaceHoldId is { } replaceId && await store.FindHoldAsync(replaceId, cancellationToken) is { } old)
+            store.RemoveHold(old);
+
+        var plan = await PlanAsync(area, point, rates, request.ReplaceHoldId, cancellationToken);
+        var day = plan?.FirstOrDefault(d => d.Date == date);
+        if (plan is null || day is null || !day.Starts.Contains(minute)) throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan));
+
+        var hold = SlotHold.Create(area, LocalTime.ToUtc(date, minute), LocalTime.ToUtc(date, minute + SlotPlanner.VisitDurationMinutes),
+            point.Latitude, point.Longitude, TravelBefore(day, minute), clock.UtcNow.UtcDateTime);
+        store.AddHold(hold);
+        await SaveOrUnavailableAsync(plan, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return new HoldDto(hold.Id, Format(date), Format(minute), Format(minute + SlotPlanner.VisitDurationMinutes), DateTime.SpecifyKind(hold.ExpiresAtUtc, DateTimeKind.Utc));
+    }
+
+    public async Task ReleaseHoldAsync(Guid holdId, CancellationToken cancellationToken)
+    {
+        // Liberar lo que no existe no es un error: la hora ya estaba libre y no hay por qué revelar qué apartados existen.
+        if (await store.FindHoldAsync(holdId, cancellationToken) is not { } hold) return;
+        store.RemoveHold(hold);
+        await store.SaveAsync(cancellationToken);
+    }
+
+    public async Task<AppointmentDto> ConfirmHoldAsync(Guid holdId, Guid? orderId, CancellationToken cancellationToken)
+    {
+        var found = await store.FindHoldAsync(holdId, cancellationToken)
+            ?? throw new ApiException(HttpStatusCode.NotFound, ErrorCodes.HoldNotFound, "No encontramos la hora apartada. Elige la hora de nuevo.");
+        var area = found.Area;
+
+        await using var scope = await store.BeginExclusiveAsync(area, cancellationToken);
+        var hold = await store.FindHoldAsync(holdId, cancellationToken)
+            ?? throw new ApiException(HttpStatusCode.NotFound, ErrorCodes.HoldNotFound, "No encontramos la hora apartada. Elige la hora de nuevo.");
+        var now = clock.UtcNow.UtcDateTime;
+        var (date, minute) = LocalTime.FromUtc(hold.StartUtc);
+        var travelBefore = hold.TravelMinutesBefore;
+        var point = new GeoPoint(hold.Latitude, hold.Longitude);
+
+        if (!hold.IsActive(now))
+        {
+            // BOT-07: el apartado venció; la hora sigue siendo del cliente solo si nadie la tomó y sigue publicada.
+            var rates = await settings.GetRatesAsync(cancellationToken);
+            store.RemoveHold(hold);
+            var plan = await PlanAsync(area, point, rates, hold.Id, cancellationToken);
+            var day = plan?.FirstOrDefault(d => d.Date == date);
+            if (plan is null || day is null || !day.Starts.Contains(minute)) throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan));
+            travelBefore = TravelBefore(day, minute);
+        }
+        else
+        {
+            store.RemoveHold(hold);
+        }
+
+        var appointment = Appointment.Create(area, hold.StartUtc, hold.EndUtc, hold.Latitude, hold.Longitude, travelBefore, now, orderId);
+        store.AddAppointment(appointment);
+        await store.SaveAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return new AppointmentDto(appointment.Id, Format(date), Format(minute), Format(minute + SlotPlanner.VisitDurationMinutes), appointment.Status.ToString());
+    }
+
+    public async Task<AgendaDto> GetAgendaAsync(Area area, string? from, CancellationToken cancellationToken)
+    {
+        var anyDay = Today;
+        if (!string.IsNullOrWhiteSpace(from) && !DateOnly.TryParseExact(from.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out anyDay))
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRequest, "Escribe una fecha válida, como 2026-03-10.", new { fields = new[] { "from" } });
+
+        var monday = anyDay.AddDays(-(((int)anyDay.DayOfWeek + 6) % 7));
+        var sunday = monday.AddDays(6);
+        var rates = await settings.GetRatesAsync(cancellationToken);
+        var blocks = await availability.ListAsync(area, monday, sunday, cancellationToken);
+        var appointments = await store.ListActiveAppointmentsAsync(area, LocalTime.ToUtc(monday, 0), LocalTime.ToUtc(sunday.AddDays(1), 0), cancellationToken);
+
+        var days = Enumerable.Range(0, 7).Select(i => monday.AddDays(i)).Select(date =>
+        {
+            var dayBlocks = blocks.Where(b => b.Date == date).OrderBy(b => b.Start).Select(b => new TimeBlockDto(Format(b.Start), Format(b.End))).ToList();
+            var dayAppointments = appointments
+                .Select(a => (Appointment: a, Local: LocalTime.FromUtc(a.StartUtc)))
+                .Where(x => x.Local.Day == date)
+                .Select(x => new AgendaAppointmentDto(
+                    x.Appointment.Id, Format(x.Local.Minute), Format(x.Local.Minute + (int)(x.Appointment.EndUtc - x.Appointment.StartUtc).TotalMinutes),
+                    x.Appointment.Status.ToString(), x.Appointment.TravelMinutesBefore is { } t ? t + rates.BufferMinutes : null))
+                .ToList();
+            return new AgendaDayDto(Format(date), dayBlocks.Count == 0, dayBlocks, dayAppointments);
+        }).ToList();
+        return new AgendaDto(Format(monday), Format(sunday), days);
+    }
+
+    /// <summary>
+    /// Las horas posibles de cada día de la ventana para un punto (CIT-01 a CIT-03). Null si no se pudo medir un viaje:
+    /// ofrecer una hora sin saber si se llega sería prometer lo que no se sabe.
+    /// </summary>
+    private async Task<IReadOnlyList<PlanDay>?> PlanAsync(Area area, GeoPoint point, ServiceRates rates, Guid? ignoreHoldId, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow.UtcDateTime;
+        var window = AvailabilityRules.Window(Today);
+        var fromUtc = LocalTime.ToUtc(window[0], 0);
+        var toUtc = LocalTime.ToUtc(window[^1].AddDays(1), 0);
+
+        var blocks = await availability.ListAsync(area, window[0], window[^1], cancellationToken);
+        var appointments = await store.ListActiveAppointmentsAsync(area, fromUtc, toUtc, cancellationToken);
+        var holds = (await store.ListActiveHoldsAsync(area, fromUtc, toUtc, now, cancellationToken)).Where(h => h.Id != ignoreHoldId);
+
+        var busyByDay = appointments.Select(a => (a.StartUtc, a.EndUtc, a.Latitude, a.Longitude))
+            .Concat(holds.Select(h => (h.StartUtc, h.EndUtc, h.Latitude, h.Longitude)))
+            .Select(b => (Local: LocalTime.FromUtc(b.StartUtc), Minutes: (int)(b.EndUtc - b.StartUtc).TotalMinutes, b.Latitude, b.Longitude))
+            .ToLookup(b => b.Local.Day);
+
+        var travelMinutes = new Dictionary<(double, double), int>();
+        var nowLocal = clock.SantoDomingoNow;
+        var plan = new List<PlanDay>();
+        foreach (var date in window)
+        {
+            var dayBlocks = blocks.Where(b => b.Date == date).Select(b => (Start: Minutes(b.Start), End: Minutes(b.End))).ToList();
+            var busy = new List<BusyTravel>();
+            if (dayBlocks.Count > 0) // sin horas publicadas no hay nada que ofrecer: no se gasta una consulta de rutas
+            {
+                foreach (var b in busyByDay[date])
+                {
+                    var key = (b.Latitude, b.Longitude);
+                    if (!travelMinutes.TryGetValue(key, out var minutes))
+                    {
+                        try
+                        {
+                            var route = await travel.GetRouteAsync(new GeoPoint(b.Latitude, b.Longitude), point, cancellationToken);
+                            minutes = (int)Math.Ceiling(route.DurationSeconds / 60.0);
+                        }
+                        catch (Exception e) when (e is not OperationCanceledException)
+                        {
+                            logger.LogWarning(e, "No se pudo medir el viaje entre visitas.");
+                            return null;
+                        }
+
+                        travelMinutes[key] = minutes;
+                    }
+
+                    busy.Add(new BusyTravel(b.Local.Minute, b.Local.Minute + b.Minutes, minutes));
+                }
+            }
+
+            int? earliest = date == DateOnly.FromDateTime(nowLocal.DateTime) ? nowLocal.Hour * 60 + nowLocal.Minute + 1 : null;
+            var starts = SlotPlanner.Plan(dayBlocks, busy.Select(b => new BusyVisit(b.Start, b.End, b.TravelMinutes)).ToList(), rates.BufferMinutes, earliest);
+            plan.Add(new PlanDay(date, starts, busy));
+        }
+
+        return plan;
+    }
+
+    /// <summary>El viaje desde la visita anterior del mismo día; vacío si esta sería la primera.</summary>
+    private static int? TravelBefore(PlanDay day, int startMinute)
+        => day.Busy.Where(b => b.End <= startMinute).OrderByDescending(b => b.End).FirstOrDefault()?.TravelMinutes;
+
+    private async Task SaveOrUnavailableAsync(IReadOnlyList<PlanDay> plan, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await store.SaveAsync(cancellationToken);
+        }
+        catch (DuplicateRecordException)
+        {
+            // Respaldo de CIT-05: el índice único detuvo a quien llegó segundo a la misma hora.
+            throw Unavailable(ToDtos(plan));
+        }
+    }
+
+    private static ApiException Unavailable(IReadOnlyList<SlotDayDto> alternatives)
+        => new(HttpStatusCode.Conflict, ErrorCodes.SlotUnavailable, "Esa hora ya no está disponible. Elige otra.", new { days = alternatives });
+
+    private (DateOnly Date, int Minute) ParseSlot(string? date, string? start)
+    {
+        if (!DateOnly.TryParseExact(date?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            || !TimeOnly.TryParseExact(start?.Trim(), ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidSlot, "Elige una fecha y una hora válidas.");
+        return (day, Minutes(time));
+    }
+
+    private IReadOnlyList<SlotDayDto> EmptyDays() => AvailabilityRules.Window(Today).Select(d => new SlotDayDto(Format(d), [])).ToList();
+
+    private static IReadOnlyList<SlotDayDto> ToDtos(IReadOnlyList<PlanDay> plan)
+        => plan.Select(d => new SlotDayDto(Format(d.Date), d.Starts.Select(s => new SlotDto(Format(s), Format(s + SlotPlanner.VisitDurationMinutes))).ToList())).ToList();
+
+    private static int Minutes(TimeOnly time) => time.Hour * 60 + time.Minute;
+
+    private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static string Format(int minute) => $"{minute / 60:00}:{minute % 60:00}";
+}
