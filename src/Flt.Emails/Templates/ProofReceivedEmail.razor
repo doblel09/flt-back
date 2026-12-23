@@ -1,0 +1,17 @@
+@* «Comprobante recibido» para el equipo del área (TIE-03). No tiene diseño propio: usa la misma tarjeta del correo de nueva orden. *@
+<EmailLayout Subject="@EmailContent.ProofReceivedSubject(Model.OrderNumber)" Preheader="@EmailContent.ProofReceivedPreheader" Title="@EmailContent.ProofReceivedSubject(Model.OrderNumber)">
+    <EmailRow Bottom="20">@EmailContent.ProofReceivedIntro</EmailRow>
+    <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
+    <EmailDetail Label="Cliente" Value="@Model.CustomerName" />
+    <EmailDetail Label="Servicio" Value="@Model.Service" />
+    @if (Model.Total is not null)
+    {
+        <EmailDetail Label="Total" Value="@Model.Total" />
+    }
+    <EmailRow Bottom="12"> </EmailRow>
+    <EmailButton Url="@Model.PanelLink" Label="@EmailContent.ProofReceivedButton" />
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public ProofReceivedModel Model { get; set; } = default!;
+}

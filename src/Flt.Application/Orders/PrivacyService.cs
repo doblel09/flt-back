@@ -11,7 +11,7 @@ namespace Flt.Application.Orders;
 
 /// <summary>SEG-07 y SEG-08: anonimiza los datos de las órdenes cerradas. Conserva la orden, sus montos, pagos y facturas; las facturas guardan su propia copia del cliente.</summary>
 public sealed class PrivacyService(
-    IOrderStore orders, IOutgoingEmailStore emails, IFileStore files, IFileStorage storage, IAuditService audit, IClock clock, ILogger<PrivacyService> logger) : IPrivacyService
+    IOrderStore orders, IOutgoingEmailStore emails, IFileStore files, IFileStorage storage, IPaymentProofStore proofs, IAuditService audit, IClock clock, ILogger<PrivacyService> logger) : IPrivacyService
 {
     private const string Entity = "Order";
 
@@ -83,6 +83,18 @@ public sealed class PrivacyService(
         {
             await storage.DeleteAsync(file.Key, cancellationToken);
             files.Remove(file);
+        }
+
+        // 026: el comprobante es un dato del cliente: se borra el archivo y también la fila (el pago que generó se conserva).
+        foreach (var proof in await proofs.ListByOrderForUpdateAsync(order.Id, cancellationToken))
+        {
+            if (await files.FindAsync(proof.FileId, cancellationToken) is { } proofFile)
+            {
+                await storage.DeleteAsync(proofFile.Key, cancellationToken);
+                files.Remove(proofFile);
+            }
+
+            proofs.Remove(proof);
         }
 
         (await orders.FindRepairRequestForUpdateAsync(order.Id, cancellationToken))?.EraseFreeText();

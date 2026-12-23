@@ -65,6 +65,11 @@ public static class EmailContent
 
     public const string NewOrderStoreIntro = "Llegó una orden de electrónicos para recoger. La hora ya quedó apartada en el punto.";
 
+    public static string ProofReceivedSubject(string number) => $"Comprobante recibido: orden {number}";
+    public const string ProofReceivedPreheader = "Un cliente subió su comprobante de transferencia.";
+    public const string ProofReceivedIntro = "El cliente subió su comprobante de transferencia. Revísalo y apruébalo, o recházalo con un motivo para que suba otro.";
+    public const string ProofReceivedButton = "Revisar comprobante";
+
     public const string StoreOrderReleasedSubject = "Liberamos tu orden";
     public const string StoreOrderReleasedPreheader = "No recogiste tu orden a tiempo y la liberamos.";
     public const string StoreOrderReleasedIntro = "Tu orden se canceló porque no la recogiste dentro de las 48 horas siguientes a la hora elegida. Los productos volvieron a la tienda.";

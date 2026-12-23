@@ -1,6 +1,7 @@
 namespace Flt.Domain.Files;
 
-public enum FilePurpose { CustomerPhoto, ProductPhoto }
+/// <summary>PaymentProof (026): el comprobante de transferencia del cliente. Privado; acepta imagen o PDF.</summary>
+public enum FilePurpose { CustomerPhoto, ProductPhoto, PaymentProof }
 
 public enum ImageFormat { Jpeg, Png, WebP }
 
@@ -19,6 +20,9 @@ public static class FileRules
     public static readonly TimeSpan OrphanLifetime = TimeSpan.FromHours(24);
 
     public const int MaxFileNameLength = 100;
+
+    /// <summary>026: un comprobante pesa hasta 10 MB, igual que una foto.</summary>
+    public const long MaxProofBytes = MaxImageBytes;
 
     public static string Extension(ImageFormat format) => format switch { ImageFormat.Jpeg => "jpg", ImageFormat.Png => "png", _ => "webp" };
 
@@ -55,6 +59,67 @@ public static class ImageFormatSniffer
     }
 }
 
+/// <summary>026: reconoce un PDF por su contenido: empieza con «%PDF-» y termina con «%%EOF» (se admiten espacios y saltos de línea al final). No lo abre ni lo interpreta.</summary>
+public static class PdfSniffer
+{
+    /// <summary>Cuántos bytes del final se revisan para buscar «%%EOF».</summary>
+    public const int TailBytes = 1024;
+
+    public static bool IsPdf(ReadOnlySpan<byte> head, ReadOnlySpan<byte> tail)
+    {
+        if (head.Length < 8 || !head[..5].SequenceEqual("%PDF-"u8)) return false;
+        var end = tail.Length;
+        while (end > 0 && tail[end - 1] is (byte)' ' or (byte)'\n' or (byte)'\r' or (byte)'\t' or 0) end--;
+        return end >= 5 && tail[(end - 5)..end].SequenceEqual("%%EOF"u8);
+    }
+
+    private static readonly string[] ActiveNames =
+        ["JavaScript", "JS", "OpenAction", "AA", "Launch", "EmbeddedFile", "EmbeddedFiles", "RichMedia", "SubmitForm", "ImportData", "GoToR", "GoToE", "XFA", "Movie", "Sound"];
+
+    /// <summary>
+    /// Un comprobante es un recibo, no un programa: se rechaza un PDF con acciones o código activo (JavaScript, abrir al cargar, lanzar archivos, adjuntos).
+    /// Busca esos nombres en el texto del archivo, también escritos con «#xx». Un PDF con sus objetos comprimidos no se alcanza a revisar sin abrirlo.
+    /// </summary>
+    public static bool HasActiveContent(ReadOnlySpan<byte> content)
+    {
+        Span<byte> name = stackalloc byte[32];
+        for (var i = 0; i < content.Length; i++)
+        {
+            if (content[i] != (byte)'/') continue;
+            var length = 0;
+            var j = i + 1;
+            while (j < content.Length && length < name.Length && !IsDelimiter(content[j]))
+            {
+                if (content[j] == (byte)'#' && j + 2 < content.Length && HexValue(content[j + 1]) >= 0 && HexValue(content[j + 2]) >= 0)
+                {
+                    name[length++] = (byte)(HexValue(content[j + 1]) * 16 + HexValue(content[j + 2]));
+                    j += 3;
+                }
+                else
+                {
+                    name[length++] = content[j++];
+                }
+            }
+
+            var text = System.Text.Encoding.Latin1.GetString(name[..length]);
+            if (Array.IndexOf(ActiveNames, text) >= 0) return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsDelimiter(byte b) => b is (byte)' ' or (byte)'\n' or (byte)'\r' or (byte)'\t' or 0 or (byte)'\f'
+        or (byte)'/' or (byte)'<' or (byte)'>' or (byte)'[' or (byte)']' or (byte)'(' or (byte)')' or (byte)'{' or (byte)'}' or (byte)'%';
+
+    private static int HexValue(byte b) => b switch
+    {
+        >= (byte)'0' and <= (byte)'9' => b - '0',
+        >= (byte)'a' and <= (byte)'f' => b - 'a' + 10,
+        >= (byte)'A' and <= (byte)'F' => b - 'A' + 10,
+        _ => -1,
+    };
+}
+
 /// <summary>Un archivo guardado en el almacenamiento de objetos; la base solo guarda su llave y sus datos (ARC-01).</summary>
 public sealed class StoredFile
 {
@@ -81,16 +146,28 @@ public sealed class StoredFile
 
     public bool IsLinked => OwnerId.HasValue;
 
-    public bool IsPrivate => Purpose == FilePurpose.CustomerPhoto;
+    public bool IsPrivate => Purpose != FilePurpose.ProductPhoto;
 
     public static StoredFile Create(FilePurpose purpose, string fileName, ImageFormat format, long size, DateTime nowUtc)
     {
+        return Build(purpose, fileName, FileRules.Extension(format), FileRules.ContentType(format), size, nowUtc);
+    }
+
+    /// <summary>026: un comprobante en PDF. Solo el comprobante lo admite.</summary>
+    public static StoredFile CreatePdf(FilePurpose purpose, string fileName, long size, DateTime nowUtc)
+    {
+        if (purpose != FilePurpose.PaymentProof) throw new ArgumentException("Solo un comprobante puede ser un PDF.", nameof(purpose));
+        return Build(purpose, fileName, "pdf", "application/pdf", size, nowUtc);
+    }
+
+    private static StoredFile Build(FilePurpose purpose, string fileName, string extension, string contentType, long size, DateTime nowUtc)
+    {
         var id = Guid.NewGuid();
-        var folder = purpose == FilePurpose.CustomerPhoto ? "customer-photos" : "product-photos";
+        var folder = purpose switch { FilePurpose.CustomerPhoto => "customer-photos", FilePurpose.PaymentProof => "payment-proofs", _ => "product-photos" };
         return new StoredFile
         {
-            Id = id, Key = $"{folder}/{id:N}.{FileRules.Extension(format)}", Purpose = purpose, FileName = FileRules.CleanName(fileName),
-            ContentType = FileRules.ContentType(format), Size = size, CreatedAtUtc = nowUtc,
+            Id = id, Key = $"{folder}/{id:N}.{extension}", Purpose = purpose, FileName = FileRules.CleanName(fileName),
+            ContentType = contentType, Size = size, CreatedAtUtc = nowUtc,
         };
     }
 

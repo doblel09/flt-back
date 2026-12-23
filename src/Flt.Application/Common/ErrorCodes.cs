@@ -65,4 +65,5 @@ public static class ErrorCodes
     public const string ProductWithoutInstallation = "PRODUCTO_SIN_INSTALACION";
     public const string InvalidPickupPoint = "PUNTO_INVALIDO";
     public const string PickupPointNotFound = "PUNTO_NO_ENCONTRADO";
+    public const string ProofNotFound = "COMPROBANTE_NO_ENCONTRADO";
 }

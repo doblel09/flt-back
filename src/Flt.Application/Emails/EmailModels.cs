@@ -233,3 +233,28 @@ public sealed record InvoiceIssuedModel : IEmailModel, IHasEmailAttachment
         return missing;
     }
 }
+
+/// <summary>«Comprobante recibido»: avisa al equipo del área que el cliente subió su comprobante de transferencia para que lo verifique (TIE-03).</summary>
+public sealed record ProofReceivedModel : IEmailModel
+{
+    public required string OrderNumber { get; init; }
+
+    public required string CustomerName { get; init; }
+
+    public required string Service { get; init; }
+
+    /// <summary>«RD$37,000».</summary>
+    public string? Total { get; init; }
+
+    public required string PanelLink { get; init; }
+
+    public IReadOnlyList<string> MissingFields()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
+        if (string.IsNullOrWhiteSpace(CustomerName)) missing.Add(nameof(CustomerName));
+        if (string.IsNullOrWhiteSpace(Service)) missing.Add(nameof(Service));
+        if (string.IsNullOrWhiteSpace(PanelLink)) missing.Add(nameof(PanelLink));
+        return missing;
+    }
+}

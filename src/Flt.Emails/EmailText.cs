@@ -69,6 +69,18 @@ internal static class EmailText
         }.Where(l => l.Length > 0)),
         $"{EmailContent.NewOrderButton}:\n{model.PanelLink}");
 
+    public static string ProofReceived(ProofReceivedModel model) => Compose(
+        EmailContent.ProofReceivedSubject(model.OrderNumber),
+        EmailContent.ProofReceivedIntro,
+        string.Join("\n", new[]
+        {
+            $"Orden: {model.OrderNumber}",
+            $"Cliente: {model.CustomerName}",
+            $"Servicio: {model.Service}",
+            model.Total is null ? "" : $"Total: {model.Total}",
+        }.Where(l => l.Length > 0)),
+        $"{EmailContent.ProofReceivedButton}:\n{model.PanelLink}");
+
     public static string StoreOrderReleased(StoreOrderReleasedModel model) => Compose(
         EmailContent.StoreOrderReleasedSubject,
         EmailContent.Greeting(model.Name),

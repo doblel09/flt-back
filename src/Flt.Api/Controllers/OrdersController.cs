@@ -66,6 +66,11 @@ public sealed class OrdersController(IOrderManagementService orders, IPrivacySer
     public async Task<IActionResult> ChangePickup(Guid id, ChangePickupRequest request, CancellationToken cancellationToken)
         => Ok(await orders.ChangePickupAsync(id, request, await AccessAsync(), cancellationToken));
 
+    /// <summary>TIE-04 (026): entrega una orden de tienda con el pago confirmado (efectivo recibido o comprobante aprobado).</summary>
+    [HttpPost("{id:guid}/deliver")]
+    public async Task<IActionResult> Deliver(Guid id, DeliverOrderRequest? request, CancellationToken cancellationToken)
+        => Ok(await orders.DeliverAsync(id, request ?? new DeliverOrderRequest(null), await AccessAsync(), cancellationToken));
+
     /// <summary>SEG-07: solo el administrador borra los datos del cliente.</summary>
     [HttpDelete("{id:guid}/customer-data")]
     [Authorize(Policy = AuthorizationPolicies.RequireAdministrator)]

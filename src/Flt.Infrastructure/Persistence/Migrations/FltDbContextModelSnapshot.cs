@@ -758,6 +758,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("OrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ProofId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("RegisteredById")
                         .HasColumnType("uuid");
 
@@ -767,7 +770,57 @@ namespace Flt.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrderId");
 
+                    b.HasIndex("ProofId")
+                        .IsUnique()
+                        .HasFilter("\"ProofId\" IS NOT NULL");
+
                     b.ToTable("Payments", "public");
+                });
+
+            modelBuilder.Entity("Flt.Domain.Orders.PaymentProof", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Status")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("UploadedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("VerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VerifiedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex(new[] { "OrderId" }, "IX_PaymentProofs_OrderId_Approved")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Approved'");
+
+                    b.HasIndex(new[] { "OrderId" }, "IX_PaymentProofs_OrderId_Pending")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'PendingReview'");
+
+                    b.ToTable("PaymentProofs", "public");
                 });
 
             modelBuilder.Entity("Flt.Domain.Orders.RepairRequest", b =>
@@ -1088,6 +1141,15 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.HasOne("Flt.Domain.Catalog.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Flt.Domain.Orders.PaymentProof", b =>
+                {
+                    b.HasOne("Flt.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

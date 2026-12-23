@@ -34,6 +34,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderNote> OrderNotes => Set<OrderNote>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentProof> PaymentProofs => Set<PaymentProof>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Warranty> Warranties => Set<Warranty>();
@@ -225,6 +226,23 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Method).HasConversion<string>().HasMaxLength(16).IsRequired();
             e.HasIndex(x => x.OrderId);
             e.HasIndex(x => x.InvoiceId);
+            // 026: un comprobante aprobado genera un solo pago, aunque dos aprobaciones lleguen a la vez.
+            e.HasIndex(x => x.ProofId).IsUnique().HasFilter("\"ProofId\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<PaymentProof>(e =>
+        {
+            e.ToTable("PaymentProofs");
+            e.HasKey(x => x.Id);
+            // El estado cuida que dos verificaciones a la vez no pasen: la segunda ya no encuentra «por verificar».
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired().IsConcurrencyToken();
+            e.Property(x => x.RejectionReason).HasMaxLength(PaymentProof.MaxReasonLength);
+            e.HasIndex(x => x.OrderId);
+            // Una orden tiene a lo sumo un comprobante por verificar y uno aprobado, aunque dos subidas coincidan.
+            e.HasIndex(x => x.OrderId, "IX_PaymentProofs_OrderId_Pending").IsUnique().HasFilter("\"Status\" = 'PendingReview'");
+            e.HasIndex(x => x.OrderId, "IX_PaymentProofs_OrderId_Approved").IsUnique().HasFilter("\"Status\" = 'Approved'");
+            // El archivo no lleva llave foránea: la fila y el archivo se borran juntos con los datos del cliente (016).
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // El consecutivo de las facturas: en PostgreSQL es una secuencia (nunca repite un número). Se asigna solo al emitir (FAC-05).

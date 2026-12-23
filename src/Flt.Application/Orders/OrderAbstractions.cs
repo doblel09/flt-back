@@ -91,6 +91,12 @@ public interface IOrderStore
     /// </summary>
     Task<bool> SaveCancelledStoreOrderAsync(Order order, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// 026: guarda la entrega de una orden de tienda (y el pago en efectivo que se registró con ella) solo si la orden sigue Pendiente en la base de datos,
+    /// con un UPDATE condicionado dentro de la transacción. Devuelve false, sin guardar nada, si otra petición la entregó o la canceló antes.
+    /// </summary>
+    Task<bool> SaveDeliveredStoreOrderAsync(Order order, CancellationToken cancellationToken);
+
     /// <summary>TIE-07: las órdenes de tienda pendientes cuya hora de recogida es esa o anterior, con seguimiento de cambios.</summary>
     Task<IReadOnlyList<Order>> ListPendingStoreOrdersPickedUpBeforeForUpdateAsync(DateTime pickupAtOrBeforeUtc, CancellationToken cancellationToken);
 
@@ -136,6 +142,9 @@ public interface IOrderManagementService
 
     /// <summary>TIE-07: cambia el punto o la hora de recogida de una orden de tienda pendiente; el plazo de 48 horas corre desde la hora nueva.</summary>
     Task<OrderDetailDto> ChangePickupAsync(Guid id, ChangePickupRequest request, ProductAccess access, CancellationToken cancellationToken);
+
+    /// <summary>TIE-04 (026): entrega una orden de tienda pendiente con el pago confirmado (efectivo registrado o comprobante aprobado); la orden pasa a Closed.</summary>
+    Task<OrderDetailDto> DeliverAsync(Guid id, DeliverOrderRequest request, ProductAccess access, CancellationToken cancellationToken);
 }
 
 public interface IRepairService

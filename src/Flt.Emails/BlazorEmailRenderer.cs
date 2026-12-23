@@ -42,6 +42,8 @@ public sealed class BlazorEmailRenderer : IEmailRenderer
                 EmailContent.AppointmentUpdatedSubject(m.Kind), await HtmlOf<AppointmentUpdatedEmail>(m), EmailText.AppointmentUpdated(m)),
             NewOrderModel m => new RenderedEmail(
                 EmailContent.NewOrderSubject(m.OrderNumber, m.IsStore), await HtmlOf<NewOrderEmail>(m), EmailText.NewOrder(m)),
+            ProofReceivedModel m => new RenderedEmail(
+                EmailContent.ProofReceivedSubject(m.OrderNumber), await HtmlOf<ProofReceivedEmail>(m), EmailText.ProofReceived(m)),
             StoreOrderReleasedModel m => new RenderedEmail(
                 EmailContent.StoreOrderReleasedSubject, await HtmlOf<StoreOrderReleasedEmail>(m), EmailText.StoreOrderReleased(m)),
             InvoiceIssuedModel m => new RenderedEmail(

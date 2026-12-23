@@ -197,6 +197,18 @@ public sealed class Order
         PickupAtUtc = pickupAtUtc;
     }
 
+    /// <summary>
+    /// TIE-04 (026): el cliente recoge su orden de tienda y se entrega con el pago confirmado. Pasa a Closed (se muestra «Entregada»),
+    /// con <see cref="ClosedAtUtc"/>: desde ahí corren los 60 días del borrado y la liberación de las 48 horas ya no la toca.
+    /// </summary>
+    public void Deliver(bool paymentConfirmed, DateTime nowUtc)
+    {
+        if (!IsStore || Status != OrderStatus.Pending) throw new InvalidOperationException("Solo se entrega una orden de tienda pendiente.");
+        if (!paymentConfirmed) throw new InvalidOperationException("Falta confirmar el pago.");
+        Status = OrderStatus.Closed;
+        ClosedAtUtc = nowUtc;
+    }
+
     public void Cancel(DateTime nowUtc)
     {
         if (Status is not (OrderStatus.Pending or OrderStatus.Confirmed)) throw new InvalidOperationException("La orden ya no se puede cancelar.");
@@ -347,6 +359,16 @@ public sealed class Payment
     public PaymentMethod Method { get; private set; }
     public Guid? RegisteredById { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
+
+    /// <summary>026: el comprobante aprobado que originó este pago por transferencia. Una sola vez por comprobante. Sin llave foránea: el pago se conserva aunque se borre el comprobante (016).</summary>
+    public Guid? ProofId { get; private set; }
+
+    /// <summary>TIE-03, TIE-04 (026): el pago por transferencia de una orden de tienda, por el total, al aprobar su comprobante.</summary>
+    public static Payment CreateFromProof(Guid orderId, Guid proofId, decimal amount, Guid? registeredById, DateTime nowUtc)
+    {
+        if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
+        return new Payment { Id = Guid.NewGuid(), OrderId = orderId, ProofId = proofId, Amount = amount, Method = PaymentMethod.Transfer, RegisteredById = registeredById, CreatedAtUtc = nowUtc };
+    }
 
     /// <summary>EQU-06, EQU-07: un pago de la compra de equipos, que es de la orden y a la vez un abono de su factura.</summary>
     public static Payment CreateForOrderAndInvoice(Guid orderId, Guid invoiceId, decimal amount, PaymentMethod method, Guid? registeredById, DateTime nowUtc)

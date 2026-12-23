@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<Orders.ITrackingService, Orders.TrackingService>();
         services.AddScoped<Orders.IOrderManagementService, Orders.OrderManagementService>();
         services.AddScoped<Orders.IPrivacyService, Orders.PrivacyService>();
+        services.AddScoped<Orders.IPaymentProofService, Orders.PaymentProofService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPasswordService, PasswordService>();
         services.AddScoped<IUserAdminService, UserAdminService>();

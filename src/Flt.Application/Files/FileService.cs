@@ -11,36 +11,54 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
 
     public async Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken)
     {
-        var original = await ReadLimitedAsync(content, cancellationToken);
+        var isProof = purpose == FilePurpose.PaymentProof;
+        var original = await ReadLimitedAsync(content, isProof, cancellationToken);
 
         var head = original.AsSpan(0, Math.Min(HeadBytes, original.Length));
-        if (ImageFormatSniffer.IsHeic(head))
-            throw Invalid("Las fotos HEIC todavía no se aceptan. Conviértela a JPG o PNG e inténtalo de nuevo.");
-        var format = ImageFormatSniffer.Detect(head)
-                     ?? throw Invalid("Ese archivo no es una foto. Usa una imagen JPG, PNG o WebP.");
+        StoredFile file;
+        byte[] stored;
+        // 026: solo el comprobante admite PDF, y se reconoce por su contenido; no se abre ni se vuelve a crear.
+        if (isProof && PdfSniffer.IsPdf(head, original.AsSpan(Math.Max(0, original.Length - PdfSniffer.TailBytes))))
+        {
+            if (PdfSniffer.HasActiveContent(original))
+                throw Invalid("Ese PDF trae contenido activo (scripts o acciones) y no se acepta. Descarga el comprobante de nuevo desde tu banco o sube una captura.");
+            stored = original;
+            file = StoredFile.CreatePdf(purpose, fileName ?? "", stored.Length, clock.UtcNow.UtcDateTime);
+        }
+        else
+        {
+            if (ImageFormatSniffer.IsHeic(head))
+                throw Invalid("Las fotos HEIC todavía no se aceptan. Conviértela a JPG o PNG e inténtalo de nuevo.");
+            var format = ImageFormatSniffer.Detect(head)
+                         ?? throw Invalid(isProof ? "Ese archivo no es un comprobante válido. Usa una imagen JPG, PNG o WebP, o un PDF." : "Ese archivo no es una foto. Usa una imagen JPG, PNG o WebP.");
 
-        SanitizedImage clean;
+            SanitizedImage clean;
+            try
+            {
+                clean = sanitizer.Sanitize(original, format);
+            }
+            catch (InvalidImageException e)
+            {
+                throw Invalid(e.Problem == ImageProblem.TooManyPixels
+                    ? "La foto es demasiado grande en píxeles (más de 50 megapíxeles). Usa una más pequeña."
+                    : "No se pudo abrir la foto. Prueba con otra.");
+            }
+
+            stored = clean.Content;
+            file = StoredFile.Create(purpose, fileName ?? "", clean.Format, stored.Length, clock.UtcNow.UtcDateTime);
+        }
+
         try
         {
-            clean = sanitizer.Sanitize(original, format);
-        }
-        catch (InvalidImageException e)
-        {
-            throw Invalid(e.Problem == ImageProblem.TooManyPixels
-                ? "La foto es demasiado grande en píxeles (más de 50 megapíxeles). Usa una más pequeña."
-                : "No se pudo abrir la foto. Prueba con otra.");
-        }
-
-        var file = StoredFile.Create(purpose, fileName ?? "", clean.Format, clean.Content.Length, clock.UtcNow.UtcDateTime);
-        try
-        {
-            using var stream = new MemoryStream(clean.Content);
+            using var stream = new MemoryStream(stored);
             await storage.PutAsync(file.Key, stream, file.ContentType, cancellationToken);
         }
         catch (StorageUnavailableException)
         {
             throw new ApiException(HttpStatusCode.ServiceUnavailable, ErrorCodes.StorageUnavailable,
-                "No pudimos guardar la foto en este momento. Inténtalo de nuevo; lo demás que escribiste no se pierde.");
+                isProof
+                    ? "No pudimos guardar el comprobante en este momento. Inténtalo de nuevo."
+                    : "No pudimos guardar la foto en este momento. Inténtalo de nuevo; lo demás que escribiste no se pierde.");
         }
 
         // Primero el objeto, después la fila: si la fila falla queda un objeto sin dueño que nadie pide y la próxima limpieza ignora.
@@ -62,8 +80,8 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
     {
         var file = await store.FindAsync(id, cancellationToken)
                    ?? throw new ApiException(HttpStatusCode.NotFound, ErrorCodes.FileNotFound, "No encontramos ese archivo.");
-        // ARC-03: lo privado solo lo ve el panel. El enlace de la orden llega con el requerimiento 013.
-        if (file.IsPrivate && !viewer.IsPanelUser)
+        // ARC-03: lo privado solo lo ve el panel. 026: el comprobante solo se abre por su propia ruta del panel, que revisa el área de la orden.
+        if (file.IsPrivate && !viewer.IsPanelUser || file.Purpose == FilePurpose.PaymentProof)
             throw new ApiException(HttpStatusCode.Forbidden, ErrorCodes.AccessDenied, "No tienes permiso para ver este archivo.");
         return storage.CreateReadUrl(file.Key, TimeSpan.FromSeconds(options.UrlTtlSeconds));
     }
@@ -93,7 +111,7 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
     }
 
     /// <summary>Lee hasta el límite más uno: pasa de 10 MB se corta sin leer el resto (IMG-03).</summary>
-    private static async Task<byte[]> ReadLimitedAsync(Stream content, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadLimitedAsync(Stream content, bool isProof, CancellationToken cancellationToken)
     {
         using var memory = new MemoryStream();
         var buffer = new byte[81920];
@@ -103,7 +121,7 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
             if (read == 0) break;
             await memory.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             if (memory.Length > FileRules.MaxImageBytes)
-                throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.FileTooLarge, "La foto pesa más de 10 MB. Elige una más liviana.");
+                throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.FileTooLarge, isProof ? "El comprobante pesa más de 10 MB. Elige uno más liviano." : "La foto pesa más de 10 MB. Elige una más liviana.");
         }
 
         return memory.ToArray();

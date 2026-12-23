@@ -100,6 +100,8 @@ public static class DependencyInjection
 
         // Órdenes de reparación (012).
         services.AddScoped<Flt.Application.Orders.IOrderStore, Flt.Infrastructure.Orders.OrderStore>();
+        services.AddScoped<Flt.Application.Orders.IPaymentProofStore, Flt.Infrastructure.Orders.PaymentProofStore>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.ProofReceivedModelProvider>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.OrderReceivedModelProvider>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.AppointmentUpdatedModelProvider>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.NewOrderModelProvider>();

@@ -19,7 +19,7 @@ namespace Flt.Application.Orders;
 public sealed class OrderManagementService(
     IOrderStore orders, IAgendaService agenda, IFileStore files, IFileService fileService, IEmailQueue emails, IUserDirectory users,
     IInvoiceService invoices, IInvoiceStore invoiceStore, IAuditService audit, ICurrentUser currentUser, IClock clock, IPickupService pickup, IPickupStore pickupStore,
-    ILogger<OrderManagementService> logger) : IOrderManagementService
+    IPaymentProofStore proofs, ILogger<OrderManagementService> logger) : IOrderManagementService
 {
     public async Task<IReadOnlyList<OrderListItemDto>> ListAsync(string? status, ProductAccess access, CancellationToken cancellationToken)
     {
@@ -317,6 +317,44 @@ public sealed class OrderManagementService(
         return await DetailOfAsync(id, cancellationToken);
     }
 
+    // ---- 026: entrega de una orden de tienda ----
+
+    public async Task<OrderDetailDto> DeliverAsync(Guid id, DeliverOrderRequest request, ProductAccess access, CancellationToken cancellationToken)
+    {
+        var order = await orders.FindOrderForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, order);
+        if (!order.IsStore) throw InvalidState("Solo se entrega una orden de tienda.");
+        if (order.Status != OrderStatus.Pending) throw InvalidState("Solo se entrega una orden de tienda pendiente.");
+        var now = clock.UtcNow.UtcDateTime;
+        // TIE-07: pasadas las 48 horas la orden ya es de la tarea de liberación, aunque aún no haya corrido.
+        if (StoreOrderRules.IsDueForRelease(order.Type, order.Status, order.PickupAtUtc, now))
+            throw InvalidState("Ya pasó el plazo de 48 horas de esta orden: se libera sola y ya no se puede entregar.");
+
+        var total = order.Total ?? 0m;
+        var paid = (await orders.ListPaymentsAsync(order.Id, cancellationToken)).Sum(p => p.Amount);
+        var hasApprovedProof = await proofs.HasApprovedAsync(order.Id, cancellationToken);
+
+        // TIE-04: en efectivo, quien entrega confirma que recibió el total y el pago se registra en el mismo paso. Una transferencia no se sustituye con efectivo.
+        if (order.PaymentMethod == PaymentMethod.Cash && request.CashReceived == true && paid < total)
+        {
+            orders.AddPayment(Payment.Create(order.Id, total - paid, PaymentMethod.Cash, currentUser.UserId, now));
+            paid = total;
+        }
+
+        if (!PaymentProofRules.IsStorePaid(order.PaymentMethod, paid, total, hasApprovedProof))
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.PaymentRequired,
+                order.PaymentMethod == PaymentMethod.Cash
+                    ? "Confirma que recibiste el pago en efectivo antes de entregar la orden."
+                    : "El comprobante de la transferencia debe estar aprobado antes de entregar la orden.");
+
+        order.Deliver(paymentConfirmed: true, now);
+        audit.Record("Order", order.Id.ToString(), "Delivered", OrderStatus.Pending.ToString(), OrderStatus.Closed.ToString());
+        // Todo o nada y una sola vez: si otra petición entregó o canceló la orden en ese instante, esta no guarda ni su pago.
+        if (!await orders.SaveDeliveredStoreOrderAsync(order, cancellationToken))
+            throw InvalidState("Esta orden ya cambió: revísala antes de entregarla.");
+        return await DetailOfAsync(id, cancellationToken);
+    }
+
     private async Task<(Order Order, Appointment Appointment)> LoadAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
     {
         var order = await orders.FindOrderForUpdateAsync(id, cancellationToken) ?? throw NotFound();
@@ -386,6 +424,7 @@ public sealed class OrderManagementService(
 
         var lines = (await orders.ListLinesAsync(order.Id, cancellationToken)).Select(l => new OrderLineDto(l.ProductName, l.Quantity, l.UnitPrice, l.Subtotal)).ToList();
         var pickupInfo = await PickupOfAsync(order, cancellationToken);
+        var proof = await ProofOfAsync(order, cancellationToken);
 
         return new OrderDetailDto(
             order.Id, RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.ServiceOf(order), repair?.BrandName ?? "", repair?.Model,
@@ -394,7 +433,19 @@ public sealed class OrderManagementService(
             order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total, order.PaymentMethod.ToString(),
             appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc),
             order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null,
-            order.Type.ToString(), lines, summary, pickupInfo);
+            order.Type.ToString(), lines, summary, pickupInfo, proof);
+    }
+
+    /// <summary>026: el comprobante más reciente, sin la URL del archivo (esa se pide aparte y vence).</summary>
+    private async Task<PanelProofDto?> ProofOfAsync(Order order, CancellationToken cancellationToken)
+    {
+        var proof = await proofs.FindLatestAsync(order.Id, cancellationToken);
+        if (proof is null) return null;
+        var file = await files.FindAsync(proof.FileId, cancellationToken);
+        var verifier = proof.VerifiedById is { } verifierId ? await users.FindAsync(verifierId, cancellationToken) : null;
+        return new PanelProofDto(
+            proof.Id, proof.Status.ToString(), proof.RejectionReason, DateTime.SpecifyKind(proof.UploadedAtUtc, DateTimeKind.Utc),
+            proof.VerifiedAtUtc is { } verified ? DateTime.SpecifyKind(verified, DateTimeKind.Utc) : null, verifier?.Name, file?.FileName ?? "", file?.ContentType ?? "", file?.Size ?? 0);
     }
 
     private async Task<PanelPickupDto?> PickupOfAsync(Order order, CancellationToken cancellationToken)

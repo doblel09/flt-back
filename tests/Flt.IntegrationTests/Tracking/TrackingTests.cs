@@ -55,7 +55,7 @@ public class TrackingTests : OrdersTestBase
         foreach (var forbidden in new[] { "phone", "email", "ana@correo.com", "8095550100", "latitude", "longitude", "18.4861", "note", "nota", "customer", "trackingCode", "internal", "ownerId", "termsAcceptedAt", "Ana Pérez" })
             Assert.DoesNotContain(forbidden, text, StringComparison.OrdinalIgnoreCase);
         var keys = JsonDocument.Parse(text).RootElement.EnumerateObject().Select(p => p.Name).ToArray();
-        Assert.Equal(["number", "status", "service", "brand", "address", "city", "total", "paymentMethod", "createdAt", "appointment", "canCancel", "whatsApp", "type", "lines", "distanceKm", "distanceFee", "pickup", "transferAccounts"], keys);
+        Assert.Equal(["number", "status", "service", "brand", "address", "city", "total", "paymentMethod", "createdAt", "appointment", "canCancel", "whatsApp", "type", "lines", "distanceKm", "distanceFee", "pickup", "transferAccounts", "proof"], keys);
     }
 
     [Fact]

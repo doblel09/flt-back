@@ -160,6 +160,20 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
         return marked == 1;
     }
 
+    public async Task<bool> SaveDeliveredStoreOrderAsync(Order order, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var orderId = order.Id;
+        var closedAt = order.ClosedAtUtc;
+        // Quien la cierra primero la entrega; el que llega después no encuentra una orden Pendiente y no guarda su pago.
+        var marked = await db.Orders.Where(o => o.Id == orderId && o.Status == OrderStatus.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.Status, OrderStatus.Closed).SetProperty(o => o.ClosedAtUtc, closedAt), cancellationToken);
+        if (marked == 0) return false; // al salir sin confirmar, la transacción se deshace
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<IReadOnlyList<Order>> ListPendingStoreOrdersPickedUpBeforeForUpdateAsync(DateTime pickupAtOrBeforeUtc, CancellationToken cancellationToken)
         => await db.Orders.Where(o => o.Type == OrderType.Store && o.Status == OrderStatus.Pending && o.PickupAtUtc != null && o.PickupAtUtc <= pickupAtOrBeforeUtc)
             .ToListAsync(cancellationToken);

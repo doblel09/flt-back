@@ -199,3 +199,23 @@ public sealed class StoreOrderReleasedModelProvider(IOrderStore orders, IPickupS
         };
     }
 }
+
+/// <summary>«Comprobante recibido» (TIE-03): se arma al enviar, con la orden y el cliente tal como están.</summary>
+public sealed class ProofReceivedModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
+{
+    public EmailTemplate Template => EmailTemplate.ProofReceived;
+
+    public async Task<IEmailModel> BuildAsync(OutgoingEmail email, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
+        var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
+        return new ProofReceivedModel
+        {
+            OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+            CustomerName = customer.Name,
+            Service = OrderTexts.ServiceOf(order),
+            Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
+            PanelLink = $"{web.Root}/panel/ordenes/{order.Id}",
+        };
+    }
+}

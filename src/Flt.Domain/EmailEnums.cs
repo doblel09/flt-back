@@ -10,6 +10,7 @@ public enum EmailTemplate
     AppointmentUpdated,
     InvoiceIssued,
     StoreOrderReleased,
+    ProofReceived,
 }
 
 public enum EmailStatus
