@@ -10,4 +10,6 @@ public sealed class TestClock : IClock
     public DateTimeOffset SantoDomingoNow => UtcNow.ToOffset(TimeSpan.FromHours(-4));
 
     public void Advance(TimeSpan time) => UtcNow += time;
+
+    public void Set(DateTimeOffset now) => UtcNow = now;
 }

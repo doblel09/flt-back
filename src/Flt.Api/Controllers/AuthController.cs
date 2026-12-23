@@ -1,3 +1,5 @@
+using Flt.Api.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using Flt.Api.Auth;
 using Flt.Application.Auth;
@@ -13,6 +15,7 @@ namespace Flt.Api.Controllers;
 public sealed class AuthController(IAuthService auth, AuthCookies cookies, AuthOptions options, IClock clock) : ControllerBase
 {
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicies.AuthAttempts)]
     [ProducesResponseType<LoginResultDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
@@ -32,11 +35,13 @@ public sealed class AuthController(IAuthService auth, AuthCookies cookies, AuthO
     }
 
     [HttpPost("second-step/enrollment/confirm")]
+    [EnableRateLimiting(RateLimitPolicies.AuthAttempts)]
     [ProducesResponseType<SessionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ConfirmEnrollment([FromBody] SecondStepRequest request, CancellationToken cancellationToken)
         => OpenSession(await auth.ConfirmEnrollmentAsync(Request.Cookies[AuthCookies.Pending], request, cancellationToken));
 
     [HttpPost("second-step")]
+    [EnableRateLimiting(RateLimitPolicies.AuthAttempts)]
     [ProducesResponseType<SessionDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> VerifySecondStep([FromBody] SecondStepRequest request, CancellationToken cancellationToken)
         => OpenSession(await auth.VerifySecondStepAsync(Request.Cookies[AuthCookies.Pending], request, cancellationToken));

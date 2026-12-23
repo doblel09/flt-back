@@ -2,6 +2,7 @@ using Flt.Application.Common;
 using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -93,6 +94,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             services.AddDbContext<FltIdentityDbContext>(o => o.UseSqlite(_connection));
 
             services.AddSingleton<IClock>(Clock);
+            services.AddSingleton<IStartupFilter, TestRemoteAddressFilter>();
             if (_useTestAuthentication)
                 services.AddAuthentication(TestAuthHandler.SchemeName)
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });

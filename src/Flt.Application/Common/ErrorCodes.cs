@@ -16,4 +16,7 @@ public static class ErrorCodes
     public const string PasswordsDoNotMatch = "CONTRASENAS_NO_COINCIDEN";
     public const string AdministratorCannotBeDeactivated = "ADMINISTRADOR_NO_DESACTIVABLE";
     public const string UserNotFound = "USUARIO_NO_ENCONTRADO";
+    public const string InvalidRequest = "SOLICITUD_INVALIDA";
+    public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
+    public const string InternalError = "ERROR_INTERNO";
 }

@@ -1,0 +1,16 @@
+namespace Flt.Api.RateLimiting;
+
+/// <summary>Los nombres de las políticas de límite. Los valores están en <c>RateLimits</c> de la configuración.</summary>
+public static class RateLimitPolicies
+{
+    /// <summary>Quien tiene sesión: se cuenta por cuenta (global).</summary>
+    public const string Panel = "Panel";
+
+    /// <summary>Quien no tiene sesión: se cuenta por visitante (global).</summary>
+    public const string Public = "Public";
+
+    public const string AuthAttempts = "AuthAttempts";
+    public const string PasswordLink = "PasswordLink";
+    public const string Orders = "Orders";
+    public const string Chatbot = "Chatbot";
+}

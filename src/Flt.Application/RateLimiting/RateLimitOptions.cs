@@ -1,0 +1,33 @@
+namespace Flt.Application.RateLimiting;
+
+/// <summary>Cuántas peticiones se aceptan en una ventana de tiempo.</summary>
+public sealed class RateLimitRule
+{
+    public int PermitLimit { get; set; }
+    public int WindowSeconds { get; set; }
+
+    public TimeSpan Window => TimeSpan.FromSeconds(WindowSeconds);
+}
+
+/// <summary>
+/// Los límites de uso (LIM-04): están en la configuración del servidor, no en el código. Cambiar uno y reiniciar basta.
+/// Panel se cuenta por cuenta; Public, AuthAttempts, PasswordLink y Orders, por visitante; Chatbot, por cliente de la conversación.
+/// </summary>
+public sealed class RateLimitOptions
+{
+    public const string SectionName = "RateLimits";
+
+    public RateLimitRule Panel { get; set; } = new() { PermitLimit = 300, WindowSeconds = 60 };
+    public RateLimitRule Public { get; set; } = new() { PermitLimit = 120, WindowSeconds = 60 };
+    public RateLimitRule AuthAttempts { get; set; } = new() { PermitLimit = 20, WindowSeconds = 60 };
+    public RateLimitRule PasswordLink { get; set; } = new() { PermitLimit = 5, WindowSeconds = 3600 };
+    public RateLimitRule Orders { get; set; } = new() { PermitLimit = 5, WindowSeconds = 3600 };
+    public RateLimitRule Chatbot { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
+
+    /// <summary>
+    /// Direcciones (o redes, como 10.0.0.0/8) desde las que llega el túnel de Cloudflare. Solo de ahí se acepta
+    /// CF-Connecting-IP (LIM-03). Sin valor por omisión: sin configurarlo, ninguna dirección declarada se acepta.
+    /// No lleva valor inicial porque la configuración amplía los arreglos en lugar de reemplazarlos.
+    /// </summary>
+    public string[]? TrustedProxies { get; set; }
+}
