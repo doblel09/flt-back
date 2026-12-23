@@ -1,5 +1,6 @@
 using Flt.Domain;
 using Flt.Domain.Agenda;
+using Flt.Domain.Files;
 using Flt.Domain.Availability;
 using Flt.Domain.Settings;
 using Flt.Infrastructure.Identity;
@@ -22,6 +23,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<AvailabilityBlock> AvailabilityBlocks => Set<AvailabilityBlock>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<SlotHold> SlotHolds => Set<SlotHold>();
+    public DbSet<StoredFile> Files => Set<StoredFile>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -113,6 +115,20 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
             // Lo que se consulta: las citas de un área en un rango de horas.
             e.HasIndex(x => new { x.Area, x.StartUtc });
+        });
+
+        modelBuilder.Entity<StoredFile>(e =>
+        {
+            e.ToTable("Files");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Key).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Purpose).HasConversion<string>().HasMaxLength(24).IsRequired();
+            e.Property(x => x.FileName).HasMaxLength(FileRules.MaxFileNameLength).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
+            e.Property(x => x.OwnerKind).HasMaxLength(24);
+            e.HasIndex(x => x.Key).IsUnique();
+            // Lo que se consulta: los archivos sin dueño, para borrarlos a las 24 horas.
+            e.HasIndex(x => new { x.OwnerId, x.CreatedAtUtc });
         });
 
         modelBuilder.Entity<SlotHold>(e =>

@@ -1,5 +1,6 @@
 using Flt.Application.Agenda;
 using Flt.Infrastructure.Agenda;
+using Flt.Infrastructure.Files;
 using Flt.Application.Visits;
 using Flt.Infrastructure.Visits;
 using Flt.Application.Availability;
@@ -96,6 +97,9 @@ public static class DependencyInjection
             services.AddSingleton<ITravelTimeProvider, StraightLineTravelTimeProvider>();
         else
             services.AddSingleton<ITravelTimeProvider>(sp => new GoogleRoutesTravelTimeProvider(new HttpClient(), sp.GetRequiredService<IOptions<TravelOptions>>())); // un solo HttpClient: sin paquetes extra
+
+        // Archivos (011).
+        services.AddFltFiles(configuration);
 
         // Disponibilidad (008).
         services.AddScoped<IAvailabilityStore, AvailabilityStore>();

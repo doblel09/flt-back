@@ -28,6 +28,10 @@ builder.Services.AddScoped<Flt.Application.Audit.ICurrentUser, Flt.Api.Errors.Ht
 if (builder.Configuration.GetValue("Emails:Dispatch:Enabled", true))
     builder.Services.AddHostedService<EmailDispatchService>();
 
+// Fotos sin orden: se borran a las 24 horas. Las pruebas lo apagan con Storage:OrphanCleanupEnabled.
+if (builder.Configuration.GetValue("Storage:OrphanCleanupEnabled", true))
+    builder.Services.AddHostedService<Flt.Api.Files.OrphanFileCleanupService>();
+
 var app = builder.Build();
 
 // BAS-02: la base se crea sola. Se activa con Database:MigrateOnStartup (contenedores); las pruebas lo apagan.

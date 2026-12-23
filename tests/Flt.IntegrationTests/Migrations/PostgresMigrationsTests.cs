@@ -89,7 +89,7 @@ public class PostgresMigrationsTests : IAsyncLifetime
         Assert.Contains("UserRoles", identityTables);
         Assert.Contains("Sessions", identityTables);
         // En `public` no cae ninguna tabla de Identity: solo el historial y las tablas del negocio.
-        Assert.Equal(["Appointments", "AuditEntries", "AvailabilityBlocks", "BankAccounts", "Brands", "BusinessProfiles", "OutgoingEmails", "ServiceRates", "SlotHolds", "__EFMigrationsHistory"],
+        Assert.Equal(["Appointments", "AuditEntries", "AvailabilityBlocks", "BankAccounts", "Brands", "BusinessProfiles", "Files", "OutgoingEmails", "ServiceRates", "SlotHolds", "__EFMigrationsHistory"],
             await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"));
     }
 }
@@ -121,6 +121,7 @@ public class PostgresStartupTests : IAsyncLifetime
             b.UseSetting("InitialUsers:Technician:Email", ApiFactory.TechnicianEmail);
             b.UseSetting("InitialUsers:Salesperson:Email", ApiFactory.SalespersonEmail);
             b.UseSetting("InitialUsers:DefaultPassword", ApiFactory.DefaultPassword);
+            ApiFactory.UseStorage(b);
             b.UseSetting("Auth:SigningKey", ApiFactory.SigningKey);
             b.UseSetting("Web:BaseUrl", "https://www.flt.example");
         });

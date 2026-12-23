@@ -16,6 +16,7 @@ public static class DependencyInjection
     public static IServiceCollection AddFltApplication(this IServiceCollection services)
     {
         services.AddScoped<IHealthService, HealthService>();
+        services.AddScoped<Files.IFileService, Files.FileService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPasswordService, PasswordService>();
         services.AddScoped<IUserAdminService, UserAdminService>();

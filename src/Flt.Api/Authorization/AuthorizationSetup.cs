@@ -13,6 +13,7 @@ public static class AuthorizationSetup
         {
             o.AddPolicy(AuthorizationPolicies.CanAccessIntercom, p => p.RequireAssertion(c => CanAccess(c.User, Area.Intercom)));
             o.AddPolicy(AuthorizationPolicies.CanAccessElectronics, p => p.RequireAssertion(c => CanAccess(c.User, Area.Electronics)));
+            o.AddPolicy(AuthorizationPolicies.CanAccessPanel, p => p.RequireAssertion(c => CanAccess(c.User, Area.Intercom) || CanAccess(c.User, Area.Electronics)));
             o.AddPolicy(AuthorizationPolicies.RequireAdministrator, p => p.RequireAssertion(c => HasRole(c.User, Role.Administrator)));
         });
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, JsonAuthorizationResultHandler>();

@@ -1,0 +1,2 @@
+# Los scripts de shell siempre con salto de línea LF: se montan en contenedores Linux.
+*.sh text eol=lf

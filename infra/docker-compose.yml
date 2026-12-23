@@ -28,6 +28,21 @@ services:
       - garage-data:/var/lib/garage/data
     ports: ["127.0.0.1:3900:3900"]
 
+  # Prepara Garage una vez (nodo, llave y bucket) y termina. La API espera a que acabe.
+  garage-init:
+    image: curlimages/curl:8.11.1
+    depends_on: [garage]
+    entrypoint: ["/bin/sh", "/init.sh"]
+    environment:
+      GARAGE_ADMIN_URL: http://garage:3903
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?Define GARAGE_ADMIN_TOKEN en .env}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?Define STORAGE_ACCESS_KEY en .env}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?Define STORAGE_SECRET_KEY en .env}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-flt-files}
+    volumes:
+      - ./garage/init.sh:/init.sh:ro
+    restart: "no"
+
   mailpit:
     image: axllent/mailpit:v1.35
     ports:
@@ -39,6 +54,7 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_started }
+      garage-init: { condition: service_completed_successfully }
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=${POSTGRES_DB:-flt};Username=${POSTGRES_USER:-flt};Password=${POSTGRES_PASSWORD}
@@ -52,6 +68,11 @@ services:
       # Dirección de la web (005): va en el enlace del correo. Sale de .env; por ahora, la web local.
       Web__BaseUrl: ${WEB_BASE_URL:?Define WEB_BASE_URL en .env}
       # Distancias (009). Google Routes en producción; StraightLine (línea recta) solo para desarrollo.
+      Storage__Endpoint: http://garage:3900
+      Storage__PublicUrl: ${STORAGE_PUBLIC_URL:-http://localhost:3900}
+      Storage__Bucket: ${STORAGE_BUCKET:-flt-files}
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:?Define STORAGE_ACCESS_KEY en .env}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:?Define STORAGE_SECRET_KEY en .env}
       Travel__Provider: ${TRAVEL_PROVIDER:-Google}
       Travel__Google__ApiKey: ${GOOGLE_ROUTES_API_KEY:-}
       # Correo (004): por omisión, el Mailpit de este compose. Con Gmail u otro proveedor, se cambia en .env.

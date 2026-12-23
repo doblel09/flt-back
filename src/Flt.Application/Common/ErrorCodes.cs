@@ -19,6 +19,11 @@ public static class ErrorCodes
     public const string InvalidRequest = "SOLICITUD_INVALIDA";
     public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
     public const string InternalError = "ERROR_INTERNO";
+    public const string NoFile = "ARCHIVO_FALTANTE";
+    public const string FileTooLarge = "ARCHIVO_DEMASIADO_GRANDE";
+    public const string InvalidFile = "ARCHIVO_INVALIDO";
+    public const string FileNotFound = "ARCHIVO_NO_ENCONTRADO";
+    public const string StorageUnavailable = "ALMACENAMIENTO_NO_DISPONIBLE";
     public const string SlotUnavailable = "HORA_NO_DISPONIBLE";
     public const string HoldNotFound = "APARTADO_NO_ENCONTRADO";
     public const string InvalidSlot = "HORA_INVALIDA";
