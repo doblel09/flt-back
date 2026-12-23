@@ -110,6 +110,9 @@ public static class DependencyInjection
         services.AddSingleton<Flt.Application.Invoices.IInvoicePdfGenerator, Flt.Infrastructure.Invoices.InvoicePdfGenerator>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Invoices.InvoiceIssuedModelProvider>();
 
+        // Catálogo (019).
+        services.AddScoped<Flt.Application.Catalog.IProductStore, Flt.Infrastructure.Catalog.ProductStore>();
+
         // Archivos (011).
         services.AddFltFiles(configuration);
 

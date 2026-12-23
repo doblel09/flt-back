@@ -1,0 +1,31 @@
+using Flt.Application.Files;
+using Flt.Domain.Catalog;
+using Flt.Domain.Files;
+using Flt.Domain.Settings;
+
+namespace Flt.Application.Catalog;
+
+/// <summary>Arma las URL temporales de las fotos y los DTO. Las fotos de un producto no tienen secreto, pero sus enlaces vencen igual (ARC-02).</summary>
+internal sealed class ProductMapper(IFileStorage storage, StorageOptions options)
+{
+    public ProductImageDto Image(StoredFile file)
+        => new(file.Id, storage.CreateReadUrl(file.Key, TimeSpan.FromSeconds(options.UrlTtlSeconds)));
+
+    private static string? BrandName(Product p, IReadOnlyDictionary<Guid, Brand> brands)
+        => p.BrandId is { } id && brands.TryGetValue(id, out var brand) ? brand.Name : null;
+
+    private static string? CategoryName(Product p) => p.Category is { } c ? Product.CategoryName(c) : null;
+
+    public ProductSummaryDto Summary(Product p, IReadOnlyDictionary<Guid, Brand> brands, StoredFile? photo)
+        => new(p.Id, p.Name, p.Model, p.Category?.ToString(), CategoryName(p), p.BrandId, BrandName(p, brands), p.Price, true, p.IsAvailable,
+            p.PropertyTypes.Select(t => t.ToString()).ToList(), photo is null ? null : Image(photo).Url);
+
+    public ProductDetailDto Detail(Product p, IReadOnlyDictionary<Guid, Brand> brands, IEnumerable<StoredFile> photos, string? warranty)
+        => new(p.Id, p.Name, p.Model, p.Category?.ToString(), CategoryName(p), p.BrandId, BrandName(p, brands), p.Price, true, p.InstallMinutes,
+            p.IsAvailable, p.PropertyTypes.Select(t => t.ToString()).ToList(), p.Description, p.Includes, warranty, photos.Select(Image).ToList());
+
+    public ProductAdminDto Admin(Product p, IReadOnlyDictionary<Guid, Brand> brands, IEnumerable<StoredFile> photos)
+        => new(p.Id, p.Area.ToString(), p.Name, p.Model, p.Category?.ToString(), CategoryName(p), p.BrandId, BrandName(p, brands), p.Price, p.Stock,
+            p.InstallMinutes, p.IsActive, p.Description, p.Includes, p.PropertyTypes.Select(t => t.ToString()).ToList(), p.Usage?.ToString(), p.Condition,
+            photos.Select(Image).ToList());
+}

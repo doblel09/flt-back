@@ -1,5 +1,6 @@
 using Flt.Domain;
 using Flt.Domain.Agenda;
+using Flt.Domain.Catalog;
 using Flt.Domain.Files;
 using Flt.Domain.Invoices;
 using Flt.Domain.Orders;
@@ -34,6 +35,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Warranty> Warranties => Set<Warranty>();
+    public DbSet<Product> Products => Set<Product>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -253,6 +255,29 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Ignore(x => x.IsConfigured);
             e.Ignore(x => x.Title);
             e.HasIndex(x => x.Type).IsUnique();
+        });
+
+        modelBuilder.Entity<Product>(e =>
+        {
+            e.ToTable("Products");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Area).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Name).HasMaxLength(Product.MaxNameLength).IsRequired();
+            e.Property(x => x.Model).HasMaxLength(Product.MaxModelLength);
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Price).HasPrecision(12, 2);
+            e.Property(x => x.Description).HasMaxLength(Product.MaxDescriptionLength);
+            e.Property(x => x.Includes).HasMaxLength(Product.MaxIncludesLength);
+            e.Property(x => x.PropertyTypesText).HasColumnName("PropertyTypes").HasMaxLength(48).IsRequired();
+            e.Property(x => x.Usage).HasConversion<string>().HasMaxLength(8);
+            e.Property(x => x.Condition).HasMaxLength(Product.MaxConditionLength);
+            e.Ignore(x => x.PropertyTypes);
+            e.Ignore(x => x.IsAvailable);
+            e.Ignore(x => x.IsPublicIntercom);
+            // Quitar una marca la desactiva, nunca la borra; aun así la base no deja borrar una que un producto usa.
+            e.HasOne<Brand>().WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.Restrict);
+            // Lo que se consulta: los productos de un área, activos o no.
+            e.HasIndex(x => new { x.Area, x.IsActive });
         });
 
         modelBuilder.Entity<StoredFile>(e =>

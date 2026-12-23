@@ -76,6 +76,16 @@ public sealed class Warranty
         return string.Join(' ', parts);
     }
 
+    /// <summary>El texto del catálogo (sin fecha de factura): «90 días de garantía. Cubre … No cubre …». Vacío si no está configurada.</summary>
+    public string? BuildCatalogText()
+    {
+        if (Days is not > 0) return null;
+        var parts = new List<string> { $"{DaysText(Days.Value)} de garantía." };
+        if (Coverage is not null) parts.Add($"Cubre {Coverage.TrimEnd('.')}.");
+        if (Exclusions is not null) parts.Add($"No cubre {Exclusions.TrimEnd('.')}.");
+        return string.Join(' ', parts);
+    }
+
     private static string DaysText(int days) => days == 1 ? "1 día" : $"{days} días";
 
     private static string SpanishDate(DateOnly date)

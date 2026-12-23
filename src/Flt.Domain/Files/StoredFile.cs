@@ -76,6 +76,9 @@ public sealed class StoredFile
     public string? OwnerKind { get; private set; }
     public Guid? OwnerId { get; private set; }
 
+    /// <summary>El orden entre las fotos de un mismo dueño (la de un producto: 0 es la principal).</summary>
+    public int Position { get; private set; }
+
     public bool IsLinked => OwnerId.HasValue;
 
     public bool IsPrivate => Purpose == FilePurpose.CustomerPhoto;
@@ -91,10 +94,19 @@ public sealed class StoredFile
         };
     }
 
-    public void LinkTo(string ownerKind, Guid ownerId)
+    public void LinkTo(string ownerKind, Guid ownerId, int position = 0)
     {
         OwnerKind = ownerKind;
         OwnerId = ownerId;
+        Position = position;
+    }
+
+    /// <summary>Suelta el archivo: queda sin dueño y la limpieza lo borra (IMG-05).</summary>
+    public void Unlink()
+    {
+        OwnerKind = null;
+        OwnerId = null;
+        Position = 0;
     }
 
     /// <summary>Sin dueño y con más de 24 horas (IMG-05).</summary>

@@ -56,5 +56,7 @@ public static class ErrorCodes
     public const string InvalidPayment = "PAGO_INVALIDO";
     public const string ReasonRequired = "MOTIVO_REQUERIDO";
     public const string InvalidWarranty = "GARANTIA_INVALIDA";
+    public const string ProductNotFound = "PRODUCTO_NO_ENCONTRADO";
+    public const string InvalidProduct = "PRODUCTO_INVALIDO";
     public const string OrderOpen = "ORDEN_ABIERTA";
 }
