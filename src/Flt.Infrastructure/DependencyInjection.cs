@@ -1,3 +1,5 @@
+using Flt.Application.Visits;
+using Flt.Infrastructure.Visits;
 using Flt.Application.Availability;
 using Flt.Infrastructure.Availability;
 using Flt.Application.Settings;
@@ -82,6 +84,16 @@ public static class DependencyInjection
 
         // Ajustes del negocio (007).
         services.AddScoped<ISettingsStore, SettingsStore>();
+
+        // Distancias (009): Google Routes en producción; línea recta solo en desarrollo y E2E. La clave sale del entorno.
+        services.AddSingleton<IValidateOptions<TravelOptions>, TravelOptionsValidator>();
+        services.AddOptions<TravelOptions>()
+            .Bind(configuration.GetSection(TravelOptions.SectionName))
+            .ValidateOnStart();
+        if (string.Equals(configuration[$"{TravelOptions.SectionName}:Provider"], "StraightLine", StringComparison.OrdinalIgnoreCase))
+            services.AddSingleton<ITravelTimeProvider, StraightLineTravelTimeProvider>();
+        else
+            services.AddSingleton<ITravelTimeProvider>(sp => new GoogleRoutesTravelTimeProvider(new HttpClient(), sp.GetRequiredService<IOptions<TravelOptions>>())); // un solo HttpClient: sin paquetes extra
 
         // Disponibilidad (008).
         services.AddScoped<IAvailabilityStore, AvailabilityStore>();

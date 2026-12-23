@@ -51,6 +51,9 @@ services:
       Auth__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env}
       # Dirección de la web (005): va en el enlace del correo. Sale de .env; por ahora, la web local.
       Web__BaseUrl: ${WEB_BASE_URL:?Define WEB_BASE_URL en .env}
+      # Distancias (009). Google Routes en producción; StraightLine (línea recta) solo para desarrollo.
+      Travel__Provider: ${TRAVEL_PROVIDER:-Google}
+      Travel__Google__ApiKey: ${GOOGLE_ROUTES_API_KEY:-}
       # Correo (004): por omisión, el Mailpit de este compose. Con Gmail u otro proveedor, se cambia en .env.
       Emails__Smtp__Host: ${EMAIL_SMTP_HOST:-mailpit}
       Emails__Smtp__Port: ${EMAIL_SMTP_PORT:-1025}

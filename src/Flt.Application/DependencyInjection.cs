@@ -1,3 +1,4 @@
+using Flt.Application.Visits;
 using Flt.Application.Availability;
 using Flt.Application.Settings;
 using Flt.Application.Audit;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IBrandService, BrandService>();
         services.AddScoped<IBusinessService, BusinessService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IVisitQuoteService, VisitQuoteService>();
         services.AddScoped<IFailedEmailsService, FailedEmailsService>();
         services.AddScoped<EmailDispatcher>();
         return services;
