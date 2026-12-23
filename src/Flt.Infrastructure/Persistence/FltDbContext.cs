@@ -160,6 +160,9 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.BaseFee).HasPrecision(12, 2);
             e.Property(x => x.DistanceFee).HasPrecision(12, 2);
             e.Property(x => x.Total).HasPrecision(12, 2);
+            // 022: el pago inicial cuida que dos a la vez no pasen (el segundo UPDATE ya no encuentra la columna vacía).
+            e.Property(x => x.InitialPaymentAmount).HasPrecision(12, 2).IsConcurrencyToken();
+            e.Ignore(x => x.HasInitialPayment);
             e.Property(x => x.TermsVersion).HasMaxLength(16).IsRequired();
             e.Property(x => x.TrackingCode).HasMaxLength(64).IsRequired();
             e.HasIndex(x => x.Number).IsUnique();

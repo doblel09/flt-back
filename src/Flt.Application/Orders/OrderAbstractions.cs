@@ -111,7 +111,13 @@ public interface IOrderManagementService
     /// <summary>REP-05: registra el pago recibido.</summary>
     Task<OrderDetailDto> RegisterPaymentAsync(Guid id, RegisterPaymentRequest request, CancellationToken cancellationToken);
 
-    /// <summary>REP-05: cierra la orden si ya tiene su pago.</summary>
+    /// <summary>EQU-06: recibe el pago inicial de una compra aprobada y emite su factura con ese pago como el primero. Todo o nada.</summary>
+    Task<OrderDetailDto> RegisterInitialPaymentAsync(Guid id, RegisterInitialPaymentRequest request, CancellationToken cancellationToken);
+
+    /// <summary>EQU-06: pasa una compra de equipos a En camino (con el pago inicial) o a Instalada.</summary>
+    Task<OrderDetailDto> ChangeStatusAsync(Guid id, ChangeOrderStatusRequest request, CancellationToken cancellationToken);
+
+    /// <summary>REP-05: cierra la orden si ya tiene su pago. EQU-07: una compra de equipos se cierra instalada y sin saldo.</summary>
     Task<OrderDetailDto> CloseAsync(Guid id, CancellationToken cancellationToken);
 }
 

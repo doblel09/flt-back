@@ -60,5 +60,7 @@ public static class ErrorCodes
     public const string InvalidProduct = "PRODUCTO_INVALIDO";
     public const string InsufficientStock = "EXISTENCIA_INSUFICIENTE";
     public const string OrderOpen = "ORDEN_ABIERTA";
+    public const string InitialPaymentRequired = "PAGO_INICIAL_REQUERIDO";
+    public const string BalancePending = "SALDO_PENDIENTE";
     public const string ProductWithoutInstallation = "PRODUCTO_SIN_INSTALACION";
 }

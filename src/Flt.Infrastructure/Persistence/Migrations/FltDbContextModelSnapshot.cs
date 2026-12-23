@@ -580,6 +580,14 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasPrecision(8, 1)
                         .HasColumnType("numeric(8,1)");
 
+                    b.Property<decimal?>("InitialPaymentAmount")
+                        .IsConcurrencyToken()
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid?>("InvoiceId")
+                        .HasColumnType("uuid");
+
                     b.Property<double>("Latitude")
                         .HasColumnType("double precision");
 

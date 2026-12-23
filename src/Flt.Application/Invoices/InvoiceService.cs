@@ -12,7 +12,7 @@ using Flt.Domain.Orders;
 
 namespace Flt.Application.Invoices;
 
-public sealed class InvoiceService(
+public sealed partial class InvoiceService(
     IInvoiceStore invoices, IOrderStore orders, ISettingsStore settings, IWarrantyStore warranties, IEmailQueue emails,
     IInvoiceDocumentBuilder documents, IAuditService audit, ICurrentUser currentUser, IClock clock) : IInvoiceService
 {
@@ -258,6 +258,10 @@ public sealed class InvoiceService(
             throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.ReasonRequired, $"Escribe el motivo de la anulación, de hasta {Invoice.MaxReasonLength} letras.", new { fields = new[] { "reason" } });
         if (invoice.Status == InvoiceStatus.Voided)
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta factura ya está anulada.");
+
+        // 022: la factura de una compra de equipos abierta no se anula: la orden quedaría sin factura válida y no podría cerrarse.
+        if (invoice.OrderId is { } linkedOrderId && await orders.FindOrderAsync(linkedOrderId, cancellationToken) is { IsEquipment: true, IsOpen: true })
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta factura es de una compra de equipos que sigue abierta: ciérrala antes de anularla.");
 
         // FAC-08: si esta factura descontó existencia, la devuelve. Anular solo se puede una vez, así que se devuelve una sola vez.
         var returns = invoice.InventoryDeducted ? StockChanges(await invoices.ListLinesAsync(id, cancellationToken), +1) : [];

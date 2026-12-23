@@ -83,6 +83,9 @@ public interface IInvoiceService
     /// <summary>FAC-06.</summary>
     Task<InvoiceDto> RegisterPaymentAsync(Guid id, RegisterInvoicePaymentRequest request, ProductAccess access, CancellationToken cancellationToken);
 
+    /// <summary>EQU-07 (022): crea y emite la factura NewEquipment de una compra de equipos con el pago inicial como primer pago. No guarda: quien llama guarda junto con la orden.</summary>
+    Task<Invoice> IssueForEquipmentOrderAsync(Order order, IReadOnlyList<OrderLine> orderLines, decimal initialAmount, PaymentMethod method, CancellationToken cancellationToken);
+
     /// <summary>FAC-07. Si la factura había descontado existencia, la devuelve (una sola vez).</summary>
     Task<InvoiceDto> VoidAsync(Guid id, VoidInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken);
 

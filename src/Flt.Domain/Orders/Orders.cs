@@ -3,7 +3,11 @@ namespace Flt.Domain.Orders;
 /// <summary>Repair: reparación con visita de evaluación (012). Equipment: compra de equipos con instalación (021).</summary>
 public enum OrderType { Repair, Equipment }
 
-public enum OrderStatus { Pending, Confirmed, Evaluated, Closed, Cancelled }
+/// <summary>
+/// Reparación: Pending → Confirmed → Evaluated → Closed. Compra de equipos (022): Pending → Confirmed → EnRoute (En camino, con el pago inicial)
+/// → Installed (Instalada) → Closed (con saldo cero). Cancelled solo desde Pending o Confirmed.
+/// </summary>
+public enum OrderStatus { Pending, Confirmed, EnRoute, Installed, Evaluated, Closed, Cancelled }
 
 /// <summary>Por dónde llegó la orden.</summary>
 public enum OrderChannel { Web, Chatbot }
@@ -98,9 +102,17 @@ public sealed class Order
     /// <summary>EQU-05: la existencia de las líneas ya volvió al inventario. Solo vuelve una vez.</summary>
     public bool StockRestored { get; private set; }
 
+    /// <summary>EQU-06: el pago inicial acordado antes de instalar (solo órdenes de equipos). Vacío mientras no se reciba; también evita que dos pagos iniciales a la vez pasen.</summary>
+    public decimal? InitialPaymentAmount { get; private set; }
+
+    /// <summary>EQU-07: la factura de la compra, creada al recibir el pago inicial. Sin llave foránea: las facturas se conservan (016).</summary>
+    public Guid? InvoiceId { get; private set; }
+
     public bool IsEquipment => Type == OrderType.Equipment;
 
-    public bool IsOpen => Status is OrderStatus.Pending or OrderStatus.Confirmed or OrderStatus.Evaluated;
+    public bool HasInitialPayment => InitialPaymentAmount.HasValue;
+
+    public bool IsOpen => Status is OrderStatus.Pending or OrderStatus.Confirmed or OrderStatus.EnRoute or OrderStatus.Installed or OrderStatus.Evaluated;
 
     public bool IsDataErased => DataErasedAtUtc.HasValue;
 
@@ -128,6 +140,40 @@ public sealed class Order
     {
         if (Status != OrderStatus.Evaluated) throw new InvalidOperationException("Solo se cierra una orden evaluada.");
         if (!paymentRegistered) throw new InvalidOperationException("Falta registrar el pago.");
+        Status = OrderStatus.Closed;
+        ClosedAtUtc = nowUtc;
+    }
+
+    /// <summary>EQU-06: recibe el pago inicial de una compra aprobada, una sola vez. Debe ser mayor que cero y no pasar del total.</summary>
+    public void RegisterInitialPayment(decimal amount, Guid invoiceId)
+    {
+        if (!IsEquipment) throw new InvalidOperationException("Solo una compra de equipos lleva pago inicial.");
+        if (Status != OrderStatus.Confirmed) throw new InvalidOperationException("El pago inicial se recibe con la orden aprobada.");
+        if (HasInitialPayment) throw new InvalidOperationException("El pago inicial ya se registró.");
+        if (Total is not { } total || !EquipmentPaymentRules.IsValidInitialAmount(amount, total)) throw new ArgumentException("El pago inicial debe ser mayor que cero y no pasar del total.", nameof(amount));
+        InitialPaymentAmount = amount;
+        InvoiceId = invoiceId;
+    }
+
+    /// <summary>EQU-06: sin pago inicial, la orden no pasa a En camino.</summary>
+    public void MarkEnRoute()
+    {
+        if (!IsEquipment || Status != OrderStatus.Confirmed) throw new InvalidOperationException("Solo se pone en camino una compra aprobada.");
+        if (!HasInitialPayment) throw new InvalidOperationException("Falta el pago inicial.");
+        Status = OrderStatus.EnRoute;
+    }
+
+    public void MarkInstalled()
+    {
+        if (!IsEquipment || Status != OrderStatus.EnRoute) throw new InvalidOperationException("Solo se instala una compra que va en camino.");
+        Status = OrderStatus.Installed;
+    }
+
+    /// <summary>EQU-07: una compra de equipos se cierra instalada y sin saldo.</summary>
+    public void CloseEquipment(decimal balance, DateTime nowUtc)
+    {
+        if (!IsEquipment || Status != OrderStatus.Installed) throw new InvalidOperationException("Solo se cierra una compra instalada.");
+        if (balance > 0) throw new InvalidOperationException("Queda saldo por cobrar.");
         Status = OrderStatus.Closed;
         ClosedAtUtc = nowUtc;
     }
@@ -272,6 +318,13 @@ public sealed class Payment
     public Guid? RegisteredById { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
 
+    /// <summary>EQU-06, EQU-07: un pago de la compra de equipos, que es de la orden y a la vez un abono de su factura.</summary>
+    public static Payment CreateForOrderAndInvoice(Guid orderId, Guid invoiceId, decimal amount, PaymentMethod method, Guid? registeredById, DateTime nowUtc)
+    {
+        if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
+        return new Payment { Id = Guid.NewGuid(), OrderId = orderId, InvoiceId = invoiceId, Amount = amount, Method = method, RegisteredById = registeredById, CreatedAtUtc = nowUtc };
+    }
+
     public static Payment Create(Guid orderId, decimal amount, PaymentMethod method, Guid? registeredById, DateTime nowUtc)
     {
         if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
@@ -303,4 +356,14 @@ public static class DataErasure
         if (status is not (OrderStatus.Closed or OrderStatus.Cancelled)) return false;
         return closedAtUtc is { } closed && nowUtc - closed >= Retention;
     }
+}
+
+/// <summary>Las cuentas del pago inicial y del saldo de una compra de equipos (EQU-06, EQU-07).</summary>
+public static class EquipmentPaymentRules
+{
+    /// <summary>Mayor que cero, hasta dos decimales y sin pasar del total de la orden.</summary>
+    public static bool IsValidInitialAmount(decimal amount, decimal total) => amount > 0 && amount <= total && decimal.Round(amount, 2) == amount;
+
+    /// <summary>El resto: mayor que cero, hasta dos decimales y sin pasar del saldo.</summary>
+    public static bool IsValidBalancePayment(decimal amount, decimal balance) => amount > 0 && amount <= balance && decimal.Round(amount, 2) == amount;
 }

@@ -50,6 +50,8 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
         var now = clock.UtcNow.UtcDateTime;
         if (appointment is null || appointment.Status is not (AppointmentStatus.Pending or AppointmentStatus.Approved))
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta orden no tiene una cita que se pueda cancelar.");
+        if (order.Status is not (OrderStatus.Pending or OrderStatus.Confirmed) || order.HasInitialPayment)
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta orden ya no se puede cancelar desde aquí. Escríbenos por WhatsApp.", new { whatsApp = await WhatsAppAsync(cancellationToken) });
         // CIT-09: con menos de 6 horas ya no se cancela aquí; se escribe por WhatsApp.
         if (!appointment.CanBeCancelledByCustomer(now))
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.TooLateToCancel,
@@ -91,7 +93,8 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
 
             visit = new TrackingAppointmentDto($"{date:yyyy-MM-dd}", Clock(minute), Clock(endMinute), status,
                 proposed ? DateTime.SpecifyKind(appointment.ProposalExpiresAtUtc!.Value, DateTimeKind.Utc) : null, requestedDate, requestedStart);
-            canCancel = appointment.CanBeCancelledByCustomer(now);
+            // 022: con el pago inicial recibido, o la compra en camino o instalada, la cancelación (y el reembolso) se coordina por WhatsApp.
+            canCancel = appointment.CanBeCancelledByCustomer(now) && order.Status is OrderStatus.Pending or OrderStatus.Confirmed && !order.HasInitialPayment;
         }
 
         // El WhatsApp solo se ofrece cuando ya no se puede cancelar desde la pantalla.

@@ -37,6 +37,14 @@ public sealed class OrdersController(IOrderManagementService orders, IPrivacySer
     [HttpPost("{id:guid}/payments")]
     public async Task<IActionResult> RegisterPayment(Guid id, RegisterPaymentRequest request, CancellationToken cancellationToken) => Ok(await orders.RegisterPaymentAsync(id, request, cancellationToken));
 
+    /// <summary>EQU-06 (022): el pago inicial de una compra de equipos aprobada.</summary>
+    [HttpPost("{id:guid}/initial-payment")]
+    public async Task<IActionResult> RegisterInitialPayment(Guid id, RegisterInitialPaymentRequest request, CancellationToken cancellationToken) => Ok(await orders.RegisterInitialPaymentAsync(id, request, cancellationToken));
+
+    /// <summary>EQU-06 (022): En camino o Instalada.</summary>
+    [HttpPost("{id:guid}/status")]
+    public async Task<IActionResult> ChangeStatus(Guid id, ChangeOrderStatusRequest request, CancellationToken cancellationToken) => Ok(await orders.ChangeStatusAsync(id, request, cancellationToken));
+
     [HttpPost("{id:guid}/close")]
     public async Task<IActionResult> Close(Guid id, CancellationToken cancellationToken) => Ok(await orders.CloseAsync(id, cancellationToken));
 
