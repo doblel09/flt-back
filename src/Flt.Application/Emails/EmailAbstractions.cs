@@ -2,8 +2,11 @@ using Flt.Domain;
 
 namespace Flt.Application.Emails;
 
-/// <summary>Un correo ya generado: asunto, HTML y versión de solo texto (COR-03).</summary>
-public sealed record RenderedEmail(string Subject, string Html, string Text);
+/// <summary>Un correo ya generado: asunto, HTML, versión de solo texto (COR-03) y, si el modelo lo trae, un adjunto.</summary>
+public sealed record RenderedEmail(string Subject, string Html, string Text, EmailAttachment? Attachment = null);
+
+/// <summary>Un archivo adjunto (la factura en PDF, FAC-09).</summary>
+public sealed record EmailAttachment(string FileName, string ContentType, byte[] Content);
 
 /// <summary>Plantilla y modelo a HTML y texto.</summary>
 public interface IEmailRenderer

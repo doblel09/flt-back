@@ -1,6 +1,7 @@
 using Flt.Domain;
 using Flt.Domain.Agenda;
 using Flt.Domain.Files;
+using Flt.Domain.Invoices;
 using Flt.Domain.Orders;
 using Flt.Domain.Availability;
 using Flt.Domain.Settings;
@@ -30,6 +31,9 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
     public DbSet<OrderNote> OrderNotes => Set<OrderNote>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<Warranty> Warranties => Set<Warranty>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -189,6 +193,63 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Amount).HasPrecision(12, 2);
             e.Property(x => x.Method).HasConversion<string>().HasMaxLength(16).IsRequired();
             e.HasIndex(x => x.OrderId);
+            e.HasIndex(x => x.InvoiceId);
+        });
+
+        // El consecutivo de las facturas: en PostgreSQL es una secuencia (nunca repite un número). Se asigna solo al emitir (FAC-05).
+        if (Database.IsNpgsql()) modelBuilder.HasSequence<int>("InvoiceNumberSeq");
+
+        modelBuilder.Entity<Invoice>(e =>
+        {
+            e.ToTable("Invoices");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(16).IsRequired();
+            // El estado y lo cobrado cuidan que dos personas a la vez no emitan dos veces ni pasen del saldo.
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired().IsConcurrencyToken();
+            e.Property(x => x.PaidAmount).HasPrecision(12, 2).IsConcurrencyToken();
+            e.Property(x => x.CustomerName).HasMaxLength(RepairRequestRules.MaxNameLength);
+            e.Property(x => x.CustomerEmail).HasMaxLength(RepairRequestRules.MaxEmailLength);
+            e.Property(x => x.CustomerPhone).HasMaxLength(10);
+            e.Property(x => x.Subtotal).HasPrecision(12, 2);
+            e.Property(x => x.TravelFee).HasPrecision(12, 2);
+            e.Property(x => x.Discount).HasPrecision(12, 2);
+            e.Property(x => x.EvaluationDiscount).HasPrecision(12, 2);
+            e.Property(x => x.Total).HasPrecision(12, 2);
+            e.Property(x => x.WarrantyTitle).HasMaxLength(80);
+            e.Property(x => x.WarrantyText).HasMaxLength(2600);
+            e.Property(x => x.BusinessName).HasMaxLength(Flt.Domain.Settings.BusinessProfile.MaxNameLength);
+            e.Property(x => x.BusinessEmail).HasMaxLength(Flt.Domain.Settings.BusinessProfile.MaxEmailLength);
+            e.Property(x => x.BusinessPhone).HasMaxLength(Flt.Domain.Settings.BusinessProfile.MaxPhoneLength);
+            e.Property(x => x.BusinessAddress).HasMaxLength(Flt.Domain.Settings.BusinessProfile.MaxAddressLength);
+            e.Property(x => x.VoidReason).HasMaxLength(Invoice.MaxReasonLength);
+            e.Ignore(x => x.Balance);
+            // Sin llaves foráneas a la orden ni al cliente: se borran a los 60 días y las facturas se conservan (016).
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => x.OrderId);
+            e.HasIndex(x => x.Status);
+        });
+
+        modelBuilder.Entity<InvoiceLine>(e =>
+        {
+            e.ToTable("InvoiceLines");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Description).HasMaxLength(InvoiceLine.MaxDescriptionLength).IsRequired();
+            e.Property(x => x.UnitPrice).HasPrecision(12, 2);
+            e.Ignore(x => x.Total);
+            // ProductId queda sin relación hasta que exista el catálogo (020).
+            e.HasIndex(x => new { x.InvoiceId, x.Position });
+        });
+
+        modelBuilder.Entity<Warranty>(e =>
+        {
+            e.ToTable("Warranties");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Coverage).HasMaxLength(Warranty.MaxTextLength);
+            e.Property(x => x.Exclusions).HasMaxLength(Warranty.MaxTextLength);
+            e.Ignore(x => x.IsConfigured);
+            e.Ignore(x => x.Title);
+            e.HasIndex(x => x.Type).IsUnique();
         });
 
         modelBuilder.Entity<StoredFile>(e =>

@@ -56,6 +56,11 @@ public static class EmailContent
     public static string NewOrderIntro(bool hasAppointment)
         => hasAppointment ? "Llegó una solicitud de reparación con cita pendiente de aprobar." : "Llegó una solicitud de reparación sin cita: hay que coordinar la visita con el cliente.";
 
+    public static string InvoiceIssuedSubject(string number) => $"Tu factura {number}";
+    public const string InvoiceIssuedPreheader = "Adjuntamos tu factura en PDF.";
+    public const string InvoiceIssuedIntro = "Adjuntamos tu factura en PDF. Gracias por confiar en nosotros.";
+    public const string InvoiceIssuedNote = "Si algo no está bien, responde a este correo o escríbenos.";
+
     public static string Greeting(string? name) => string.IsNullOrWhiteSpace(name) ? "" : $"Hola, {name.Trim()}.";
 
     public static string ValidityPhrase(TimeSpan validFor)

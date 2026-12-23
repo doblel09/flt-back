@@ -50,4 +50,10 @@ public static class ErrorCodes
     public const string InvalidBusiness = "NEGOCIO_INVALIDO";
     public const string InvalidBankAccount = "CUENTA_INVALIDA";
     public const string BankAccountNotFound = "CUENTA_NO_ENCONTRADA";
+    public const string InvalidInvoice = "FACTURA_INVALIDA";
+    public const string InvoiceNotFound = "FACTURA_NO_ENCONTRADA";
+    public const string InvoiceNotEditable = "FACTURA_NO_EDITABLE";
+    public const string InvalidPayment = "PAGO_INVALIDO";
+    public const string ReasonRequired = "MOTIVO_REQUERIDO";
+    public const string InvalidWarranty = "GARANTIA_INVALIDA";
 }

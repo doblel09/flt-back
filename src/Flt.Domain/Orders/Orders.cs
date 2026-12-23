@@ -174,7 +174,11 @@ public sealed class Payment
     private Payment() { }
 
     public Guid Id { get; private set; }
-    public Guid OrderId { get; private set; }
+    /// <summary>La orden cuya visita se cobra. Vacío si es el abono de una factura.</summary>
+    public Guid? OrderId { get; private set; }
+
+    /// <summary>La factura a la que se abona (015). Vacío si es el cobro de una orden.</summary>
+    public Guid? InvoiceId { get; private set; }
 
     /// <summary>En pesos dominicanos.</summary>
     public decimal Amount { get; private set; }
@@ -186,5 +190,12 @@ public sealed class Payment
     {
         if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
         return new Payment { Id = Guid.NewGuid(), OrderId = orderId, Amount = amount, Method = method, RegisteredById = registeredById, CreatedAtUtc = nowUtc };
+    }
+
+    /// <summary>FAC-06: un abono a una factura.</summary>
+    public static Payment CreateForInvoice(Guid invoiceId, decimal amount, PaymentMethod method, Guid? registeredById, DateTime nowUtc)
+    {
+        if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
+        return new Payment { Id = Guid.NewGuid(), InvoiceId = invoiceId, Amount = amount, Method = method, RegisteredById = registeredById, CreatedAtUtc = nowUtc };
     }
 }

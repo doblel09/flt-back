@@ -25,6 +25,9 @@ public static class DependencyInjection
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddScoped<IEmailQueue, EmailQueue>();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<Invoices.IInvoiceService, Invoices.InvoiceService>();
+        services.AddScoped<Invoices.IWarrantyService, Invoices.WarrantyService>();
+        services.AddScoped<Invoices.IInvoiceDocumentBuilder, Invoices.InvoiceDocumentBuilder>();
         services.AddScoped<IRatesService, RatesService>();
         services.AddScoped<IBrandService, BrandService>();
         services.AddScoped<IBusinessService, BusinessService>();

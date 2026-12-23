@@ -104,6 +104,12 @@ public static class DependencyInjection
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.AppointmentUpdatedModelProvider>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.NewOrderModelProvider>();
 
+        // Facturas y garantías (015).
+        services.AddScoped<Flt.Application.Invoices.IInvoiceStore, Flt.Infrastructure.Invoices.InvoiceStore>();
+        services.AddScoped<Flt.Application.Invoices.IWarrantyStore, Flt.Infrastructure.Invoices.WarrantyStore>();
+        services.AddSingleton<Flt.Application.Invoices.IInvoicePdfGenerator, Flt.Infrastructure.Invoices.InvoicePdfGenerator>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Invoices.InvoiceIssuedModelProvider>();
+
         // Archivos (011).
         services.AddFltFiles(configuration);
 

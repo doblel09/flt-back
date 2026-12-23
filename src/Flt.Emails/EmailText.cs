@@ -65,6 +65,21 @@ internal static class EmailText
         }.Where(l => l.Length > 0)),
         $"{EmailContent.NewOrderButton}:\n{model.PanelLink}");
 
+    public static string InvoiceIssued(InvoiceIssuedModel model) => Compose(
+        EmailContent.InvoiceIssuedSubject(model.InvoiceNumber),
+        EmailContent.Greeting(model.Name),
+        EmailContent.InvoiceIssuedIntro,
+        string.Join("\n", new[]
+        {
+            $"Factura: {model.InvoiceNumber}",
+            $"Total: {model.Total}",
+            model.Balance is null ? "" : $"Saldo pendiente: {model.Balance}",
+            $"Negocio: {model.BusinessName}",
+            model.BusinessEmail is null ? "" : $"Correo: {model.BusinessEmail}",
+            model.BusinessPhone is null ? "" : $"Teléfono: {model.BusinessPhone}",
+        }.Where(l => l.Length > 0)),
+        EmailContent.InvoiceIssuedNote);
+
     private static string Compose(string title, params string[] paragraphs)
     {
         var parts = new List<string> { "FLT TECHNOLOGIES", title };

@@ -8,6 +8,7 @@ public enum EmailTemplate
     OrderReceived,
     NewOrder,
     AppointmentUpdated,
+    InvoiceIssued,
 }
 
 public enum EmailStatus
@@ -31,4 +32,5 @@ public enum EmailReferenceType
 {
     User,
     Order,
+    Invoice,
 }

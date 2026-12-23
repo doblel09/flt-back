@@ -1,0 +1,25 @@
+@* «Tu factura»: el PDF va adjunto (FAC-09). Mismo estilo que correo-orden-recibida; sin diseño propio. *@
+<EmailLayout Subject="@EmailContent.InvoiceIssuedSubject(Model.InvoiceNumber)" Preheader="@EmailContent.InvoiceIssuedPreheader" Title="@EmailContent.InvoiceIssuedSubject(Model.InvoiceNumber)">
+    <EmailGreeting Name="@Model.Name" />
+    <EmailRow Bottom="20">@EmailContent.InvoiceIssuedIntro</EmailRow>
+    <EmailDetail Label="Factura" Value="@Model.InvoiceNumber" />
+    <EmailDetail Label="Total" Value="@Model.Total" Strong="true" />
+    @if (Model.Balance is not null)
+    {
+        <EmailDetail Label="Saldo pendiente" Value="@Model.Balance" />
+    }
+    <EmailDetail Label="Negocio" Value="@Model.BusinessName" />
+    @if (Model.BusinessEmail is not null)
+    {
+        <EmailDetail Label="Correo" Value="@Model.BusinessEmail" />
+    }
+    @if (Model.BusinessPhone is not null)
+    {
+        <EmailDetail Label="Teléfono" Value="@Model.BusinessPhone" />
+    }
+    <EmailRow Bottom="32" Muted="true">@EmailContent.InvoiceIssuedNote</EmailRow>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public InvoiceIssuedModel Model { get; set; } = default!;
+}

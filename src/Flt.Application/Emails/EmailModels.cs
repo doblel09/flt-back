@@ -132,3 +132,41 @@ public sealed record NewOrderModel : IEmailModel
         return missing;
     }
 }
+
+/// <summary>Un modelo cuyo correo lleva un archivo adjunto.</summary>
+public interface IHasEmailAttachment
+{
+    EmailAttachment? Attachment { get; }
+}
+
+/// <summary>«Tu factura»: va al cliente con el PDF adjunto y los datos del negocio (FAC-09). La dirección completa va solo en el PDF.</summary>
+public sealed record InvoiceIssuedModel : IEmailModel, IHasEmailAttachment
+{
+    public string? Name { get; init; }
+
+    public required string InvoiceNumber { get; init; }
+
+    /// <summary>«RD$3,580».</summary>
+    public required string Total { get; init; }
+
+    /// <summary>El saldo pendiente («RD$1,580»); vacío si ya está pagada.</summary>
+    public string? Balance { get; init; }
+
+    public required string BusinessName { get; init; }
+
+    public string? BusinessEmail { get; init; }
+
+    public string? BusinessPhone { get; init; }
+
+    public EmailAttachment? Attachment { get; init; }
+
+    public IReadOnlyList<string> MissingFields()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(InvoiceNumber)) missing.Add(nameof(InvoiceNumber));
+        if (string.IsNullOrWhiteSpace(Total)) missing.Add(nameof(Total));
+        if (string.IsNullOrWhiteSpace(BusinessName)) missing.Add(nameof(BusinessName));
+        if (Attachment is null || Attachment.Content.Length == 0) missing.Add(nameof(Attachment));
+        return missing;
+    }
+}
