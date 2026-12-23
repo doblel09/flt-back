@@ -293,6 +293,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Ignore(x => x.PropertyTypes);
             e.Ignore(x => x.IsAvailable);
             e.Ignore(x => x.IsPublicIntercom);
+            e.Ignore(x => x.IsPublicElectronics);
             // Quitar una marca la desactiva, nunca la borra; aun así la base no deja borrar una que un producto usa.
             e.HasOne<Brand>().WithMany().HasForeignKey(x => x.BrandId).OnDelete(DeleteBehavior.Restrict);
             // Lo que se consulta: los productos de un área, activos o no.

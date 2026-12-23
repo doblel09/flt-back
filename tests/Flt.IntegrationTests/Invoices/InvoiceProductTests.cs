@@ -18,7 +18,7 @@ public class InvoiceProductTests : InvoiceTestBase
         var response = await Send(api, HttpMethod.Post, Products, new Dictionary<string, object?>
         {
             ["area"] = area, ["name"] = name, ["model"] = "M-1", ["category"] = area == "Intercom" ? category : null, ["price"] = price, ["stock"] = stock,
-            ["installMinutes"] = 30, ["isActive"] = active, ["propertyTypes"] = Array.Empty<string>(), ["photoIds"] = Array.Empty<Guid>(),
+            ["installMinutes"] = area == "Intercom" ? 30 : 0, ["usage"] = area == "Intercom" ? null : "New", ["isActive"] = active, ["propertyTypes"] = Array.Empty<string>(), ["photoIds"] = Array.Empty<Guid>(),
         }, Admin);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await Json(response)).GetProperty("id").GetGuid();

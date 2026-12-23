@@ -58,7 +58,7 @@ public class PostgresInventoryTests : IAsyncLifetime
         using (var scope = api.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FltDbContext>();
-            var product = Product.Create(new ProductInput(Area.Electronics, "Televisor de prueba", null, null, null, 9000m, 3, 0, true, null, null, [], null, null), DateTime.UtcNow);
+            var product = Product.Create(new ProductInput(Area.Electronics, "Televisor de prueba", null, null, null, 9000m, 3, 0, true, null, null, [], ProductUsage.New, null), DateTime.UtcNow);
             db.Products.Add(product);
             await db.SaveChangesAsync();
             productId = product.Id;

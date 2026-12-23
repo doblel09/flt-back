@@ -20,7 +20,7 @@ public abstract class EquipmentTestBase : OrdersTestBase
         var response = await api.Client.SendAsync(Request(HttpMethod.Post, "/v1/panel/products", "Administrator", new Dictionary<string, object?>
         {
             ["area"] = area, ["name"] = name, ["model"] = "M-1", ["category"] = area == "Intercom" ? category : null, ["price"] = price, ["stock"] = stock,
-            ["installMinutes"] = installMinutes, ["isActive"] = active, ["propertyTypes"] = Array.Empty<string>(), ["photoIds"] = Array.Empty<Guid>(),
+            ["installMinutes"] = area == "Intercom" ? installMinutes : 0, ["usage"] = area == "Intercom" ? null : "New", ["isActive"] = active, ["propertyTypes"] = Array.Empty<string>(), ["photoIds"] = Array.Empty<Guid>(),
         }));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await Json(response)).GetProperty("id").GetGuid();

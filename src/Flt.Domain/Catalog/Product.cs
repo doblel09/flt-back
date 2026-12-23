@@ -2,8 +2,8 @@ using Flt.Domain.Orders;
 
 namespace Flt.Domain.Catalog;
 
-/// <summary>Categorías del catálogo de intercomunicación (el diseño las lista así). Las de electrónicos llegan con el 023. <c>SparePart</c> (020) solo se factura en reparaciones: el catálogo público nunca la muestra.</summary>
-public enum ProductCategory { VideoIntercom, AudioIntercom, AccessControl, SparePart }
+/// <summary>Categorías del catálogo de intercomunicación (el diseño las lista así). Las de electrónicos (Mobile, Laptop, Console, Accessory) son del 023 y tampoco se mezclan con las de intercomunicación. <c>SparePart</c> (020) solo se factura en reparaciones: el catálogo público nunca la muestra.</summary>
+public enum ProductCategory { VideoIntercom, AudioIntercom, AccessControl, SparePart, Mobile, Laptop, Console, Accessory }
 
 /// <summary>Solo electrónicos (023): nuevo o usado.</summary>
 public enum ProductUsage { New, Used }
@@ -68,10 +68,19 @@ public sealed class Product
         if (Length(input.Model) > MaxModelLength) invalid.Add("model");
         if (input.Area == Domain.Area.Intercom)
         {
-            if (input.Category is null || !Enum.IsDefined(input.Category.Value)) invalid.Add("category");
+            if (input.Category is null || !Enum.IsDefined(input.Category.Value) || IsElectronicsCategory(input.Category.Value)) invalid.Add("category");
             if (input.Usage is not null || !string.IsNullOrWhiteSpace(input.Condition)) invalid.Add("usage");
         }
-        else if (input.Category is not null) invalid.Add("category"); // las categorías de electrónicos las define el 023
+        else if (input.Area == Domain.Area.Electronics)
+        {
+            // Electrónicos (TIE-06): nuevo o usado; un usado describe su condición (guardado activo o no) y un nuevo no lleva.
+            if (input.Category is not null && !IsElectronicsCategory(input.Category.Value)) invalid.Add("category");
+            if (input.Usage is null) invalid.Add("usage");
+            else if (input.Usage == ProductUsage.Used && string.IsNullOrWhiteSpace(input.Condition)) invalid.Add("condition");
+            else if (input.Usage == ProductUsage.New && !string.IsNullOrWhiteSpace(input.Condition)) invalid.Add("condition");
+            if (input.InstallMinutes is not null and not 0) invalid.Add("installMinutes"); // la instalación es solo de equipos
+        }
+
         if (input.Price is null or < 0 or > MaxPrice || decimal.Round(input.Price.Value, 2) != input.Price) invalid.Add("price");
         else if (input.IsActive == true && input.Price == 0) invalid.Add("price"); // no se publica sin precio
         if (input.Stock is null or < 0 or > MaxStock) invalid.Add("stock");
@@ -123,11 +132,20 @@ public sealed class Product
         ProductCategory.VideoIntercom => "Videoporteros",
         ProductCategory.AudioIntercom => "Intercoms de audio",
         ProductCategory.SparePart => "Repuestos",
+        ProductCategory.Mobile => "Móviles",
+        ProductCategory.Laptop => "Laptops",
+        ProductCategory.Console => "Consolas",
+        ProductCategory.Accessory => "Accesorios",
         _ => "Control de acceso",
     };
 
     /// <summary>Se muestra en el catálogo si está activo y es de intercomunicación.</summary>
     public bool IsPublicIntercom => IsActive && Area == Domain.Area.Intercom && Category != ProductCategory.SparePart;
+
+    /// <summary>Se muestra en la tienda de electrónicos si está activo y es de ese área.</summary>
+    public bool IsPublicElectronics => IsActive && Area == Domain.Area.Electronics;
+
+    public static bool IsElectronicsCategory(ProductCategory category) => category is ProductCategory.Mobile or ProductCategory.Laptop or ProductCategory.Console or ProductCategory.Accessory;
 
     private static string? Clean(string? value)
     {

@@ -1,20 +1,24 @@
 namespace Flt.Application.Catalog;
 
-/// <summary>Los filtros del catálogo público. Lo que no se manda no filtra.</summary>
-public sealed record ProductSearch(string? Category, Guid? BrandId, decimal? MinPrice, decimal? MaxPrice, string? PropertyType, string? Query);
+/// <summary>
+/// Los filtros del catálogo público. Lo que no se manda no filtra. <c>Area</c> es Intercom (por omisión) o Electronics; <c>Category</c> y
+/// <c>Usage</c> aceptan varios valores separados por coma; <c>PropertyType</c> es solo de intercomunicación.
+/// </summary>
+public sealed record ProductSearch(
+    string? Category, Guid? BrandId, decimal? MinPrice, decimal? MaxPrice, string? PropertyType, string? Query, string? Area = null, string? Usage = null);
 
 /// <summary>Una tarjeta del catálogo. Nunca trae la existencia exacta.</summary>
 public sealed record ProductSummaryDto(
     Guid Id, string Name, string? Model, string? Category, string? CategoryName, Guid? BrandId, string? BrandName, decimal Price,
-    bool InstallationIncluded, bool Available, IReadOnlyList<string> PropertyTypes, string? ImageUrl);
+    bool InstallationIncluded, bool Available, IReadOnlyList<string> PropertyTypes, string? ImageUrl, string? Usage = null, string? Description = null);
 
 public sealed record ProductImageDto(Guid Id, string Url);
 
-/// <summary>La página de un equipo. La garantía sale de la de equipos nuevos; si no está configurada va vacía.</summary>
+/// <summary>La página de un equipo o electrónico. La garantía sale de la de su tipo (equipos nuevos o electrónicos); si no está configurada va vacía. <c>Condition</c> solo en usados.</summary>
 public sealed record ProductDetailDto(
     Guid Id, string Name, string? Model, string? Category, string? CategoryName, Guid? BrandId, string? BrandName, decimal Price,
     bool InstallationIncluded, int InstallMinutes, bool Available, IReadOnlyList<string> PropertyTypes, string? Description, string? Includes,
-    string? Warranty, IReadOnlyList<ProductImageDto> Images);
+    string? Warranty, IReadOnlyList<ProductImageDto> Images, string? Usage = null, string? Condition = null);
 
 /// <summary>Lo que ve el panel: todo, con la existencia exacta y el estado.</summary>
 public sealed record ProductAdminDto(

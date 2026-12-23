@@ -198,9 +198,9 @@ public class CatalogTests : CatalogTestBase
     {
         using var api = Create();
         var inactive = IdOf(await CreateProduct(api, Body(isActive: false)));
-        var electronics = IdOf(await CreateProduct(api, Body("Tele", area: "Electronics"), "Salesperson"));
+        var inactiveElectronic = IdOf(await CreateProduct(api, Body("Tele", area: "Electronics", isActive: false), "Salesperson"));
 
-        var responses = new[] { inactive, electronics, Guid.NewGuid() }.Select(id => Send(api, HttpMethod.Get, $"/v1/products/{id}", role: null)).ToArray();
+        var responses = new[] { inactive, inactiveElectronic, Guid.NewGuid() }.Select(id => Send(api, HttpMethod.Get, $"/v1/products/{id}", role: null)).ToArray();
 
         foreach (var task in responses)
         {

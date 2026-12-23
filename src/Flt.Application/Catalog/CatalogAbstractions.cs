@@ -26,6 +26,9 @@ public interface IProductStore
     /// <summary>La garantía de equipos nuevos, sin crearla si no existe.</summary>
     Task<Warranty?> FindNewEquipmentWarrantyAsync(CancellationToken cancellationToken);
 
+    /// <summary>La garantía de electrónicos (020), sin crearla si no existe.</summary>
+    Task<Warranty?> FindElectronicsWarrantyAsync(CancellationToken cancellationToken);
+
     Task SaveAsync(CancellationToken cancellationToken);
 }
 

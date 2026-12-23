@@ -39,5 +39,8 @@ public sealed class ProductStore(FltDbContext db) : IProductStore
     public Task<Warranty?> FindNewEquipmentWarrantyAsync(CancellationToken cancellationToken)
         => db.Warranties.AsNoTracking().FirstOrDefaultAsync(w => w.Type == InvoiceType.NewEquipment, cancellationToken);
 
+    public Task<Warranty?> FindElectronicsWarrantyAsync(CancellationToken cancellationToken)
+        => db.Warranties.AsNoTracking().FirstOrDefaultAsync(w => w.Type == InvoiceType.Electronics, cancellationToken);
+
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

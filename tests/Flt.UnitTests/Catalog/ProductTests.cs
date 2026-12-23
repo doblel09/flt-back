@@ -9,8 +9,8 @@ namespace Flt.UnitTests.Catalog;
 public class ProductTests
 {
     private static ProductInput Valid(Area area = Area.Intercom) => new(
-        area, "  Videoportero   para casa ", " KVM-100 ", area == Area.Intercom ? ProductCategory.VideoIntercom : null, null, 6500m, 8, 60, true,
-        "Mira quién toca.", null, [PropertyType.House], null, null);
+        area, "  Videoportero   para casa ", " KVM-100 ", area == Area.Intercom ? ProductCategory.VideoIntercom : null, null, 6500m, 8, area == Area.Intercom ? 60 : 0, true,
+        "Mira quién toca.", null, [PropertyType.House], area == Area.Intercom ? null : ProductUsage.New, null);
 
     [Fact]
     public void A_valid_product_is_created_with_a_clean_name_and_the_chosen_property_types()

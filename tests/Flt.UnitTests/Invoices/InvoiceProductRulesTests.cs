@@ -8,7 +8,7 @@ namespace Flt.UnitTests.Invoices;
 public class InvoiceProductRulesTests
 {
     private static Product Make(Area area, ProductCategory? category, bool active = true) => Product.Create(new ProductInput(
-        area, "Producto de prueba", null, category, null, 1500m, 5, 30, active, null, null, [], null, null), DateTime.UtcNow);
+        area, "Producto de prueba", null, category, null, 1500m, 5, area == Area.Intercom ? 30 : 0, active, null, null, [], area == Area.Intercom ? null : ProductUsage.New, null), DateTime.UtcNow);
 
     [Theory]
     [InlineData(ProductCategory.SparePart, InvoiceType.Repair, true)]

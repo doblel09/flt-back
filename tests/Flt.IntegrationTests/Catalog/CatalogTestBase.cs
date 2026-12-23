@@ -34,7 +34,7 @@ public abstract class CatalogTestBase : FilesTestBase
         bool isActive = true, Guid? brandId = null, string[]? propertyTypes = null, Guid[]? photoIds = null, string area = "Intercom") => new()
     {
         ["area"] = area, ["name"] = name, ["model"] = "KVM-100", ["category"] = area == "Intercom" ? category : null, ["brandId"] = brandId, ["price"] = price,
-        ["stock"] = stock, ["installMinutes"] = 60, ["isActive"] = isActive, ["description"] = "Mira quién toca.", ["includes"] = "Pantalla y estación exterior",
+        ["stock"] = stock, ["installMinutes"] = area == "Intercom" ? 60 : 0, ["usage"] = area == "Intercom" ? null : "New", ["isActive"] = isActive, ["description"] = "Mira quién toca.", ["includes"] = "Pantalla y estación exterior",
         ["propertyTypes"] = propertyTypes ?? ["House"], ["photoIds"] = photoIds ?? [],
     };
 

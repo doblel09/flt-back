@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Flt.Api.Controllers;
 
-/// <summary>El catálogo de intercomunicación que ve el cliente (EQU-01, EQU-08). Sin sesión, con el límite general.</summary>
+/// <summary>El catálogo que ve el cliente: intercomunicación (EQU-01, EQU-08) y, con <c>area=Electronics</c>, electrónicos (TIE-06). Sin sesión, con el límite general.</summary>
 [ApiController]
 [AllowAnonymous]
 [Route("v1/products")]
@@ -16,8 +16,8 @@ public sealed class CatalogController(ICatalogService catalog) : ControllerBase
     [ProducesResponseType<IReadOnlyList<ProductSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Search(
         [FromQuery] string? category, [FromQuery] Guid? brandId, [FromQuery] decimal? minPrice, [FromQuery] decimal? maxPrice,
-        [FromQuery] string? propertyType, [FromQuery(Name = "q")] string? query, CancellationToken cancellationToken)
-        => Ok(await catalog.SearchAsync(new ProductSearch(category, brandId, minPrice, maxPrice, propertyType, query), cancellationToken));
+        [FromQuery] string? propertyType, [FromQuery(Name = "q")] string? query, [FromQuery] string? area, [FromQuery] string? usage, CancellationToken cancellationToken)
+        => Ok(await catalog.SearchAsync(new ProductSearch(category, brandId, minPrice, maxPrice, propertyType, query, area, usage), cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<ProductDetailDto>(StatusCodes.Status200OK)]
