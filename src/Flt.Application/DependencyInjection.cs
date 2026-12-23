@@ -1,4 +1,5 @@
 using Flt.Application.Auth;
+using Flt.Application.Emails;
 using Flt.Application.Health;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +11,9 @@ public static class DependencyInjection
     {
         services.AddScoped<IHealthService, HealthService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IEmailQueue, EmailQueue>();
+        services.AddScoped<IFailedEmailsService, FailedEmailsService>();
+        services.AddScoped<EmailDispatcher>();
         return services;
     }
 }

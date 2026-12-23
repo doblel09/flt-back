@@ -1,5 +1,6 @@
 using Flt.Api.Auth;
 using Flt.Api.Authorization;
+using Flt.Api.Emails;
 using Flt.Application;
 using Flt.Infrastructure;
 using Flt.Infrastructure.Identity;
@@ -15,6 +16,10 @@ builder.Services.AddFltApplication();
 builder.Services.AddFltInfrastructure(builder.Configuration);
 builder.Services.AddFltAuthentication(builder.Configuration);
 builder.Services.AddFltAuthorization();
+
+// Envío de correos en segundo plano. Las pruebas lo apagan con Emails:Dispatch:Enabled y llaman al despachador a mano.
+if (builder.Configuration.GetValue("Emails:Dispatch:Enabled", true))
+    builder.Services.AddHostedService<EmailDispatchService>();
 
 var app = builder.Build();
 

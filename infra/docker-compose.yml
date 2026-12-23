@@ -38,6 +38,7 @@ services:
     build: ..
     depends_on:
       postgres: { condition: service_healthy }
+      mailpit: { condition: service_started }
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=${POSTGRES_DB:-flt};Username=${POSTGRES_USER:-flt};Password=${POSTGRES_PASSWORD}
@@ -48,6 +49,13 @@ services:
       InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
       InitialUsers__DefaultPassword: ${INITIAL_DEFAULT_PASSWORD:?Define INITIAL_DEFAULT_PASSWORD en .env}
       Auth__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env}
+      # Correo (004): por omisión, el Mailpit de este compose. Con Gmail u otro proveedor, se cambia en .env.
+      Emails__Smtp__Host: ${EMAIL_SMTP_HOST:-mailpit}
+      Emails__Smtp__Port: ${EMAIL_SMTP_PORT:-1025}
+      Emails__Smtp__Security: ${EMAIL_SMTP_SECURITY:-None}
+      Emails__Smtp__User: ${EMAIL_SMTP_USER:-}
+      Emails__Smtp__Password: ${EMAIL_SMTP_PASSWORD:-}
+      Emails__Smtp__From: ${EMAIL_FROM:-no-responder@flt.example}
     ports: ["5080:8080"]
 
 volumes:
