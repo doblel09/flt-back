@@ -1,0 +1,40 @@
+using Flt.Application.Orders;
+using Flt.Domain.Agenda;
+using Flt.Domain.Orders;
+using Flt.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Flt.Infrastructure.Orders;
+
+public sealed class OrderStore(FltDbContext db) : IOrderStore
+{
+    public Task<Customer?> FindCustomerByEmailAsync(string normalizedEmail, CancellationToken cancellationToken)
+        => db.Customers.FirstOrDefaultAsync(c => c.NormalizedEmail == normalizedEmail, cancellationToken);
+
+    public void AddCustomer(Customer customer) => db.Customers.Add(customer);
+
+    public void AddOrder(Order order) => db.Orders.Add(order);
+
+    public void AddRepairRequest(RepairRequest repair) => db.RepairRequests.Add(repair);
+
+    public async Task<int> NextNumberAsync(CancellationToken cancellationToken)
+    {
+        // PostgreSQL: una secuencia, que nunca entrega dos veces el mismo número aunque dos clientes manden a la vez.
+        if (db.Database.IsNpgsql())
+            return await db.Database.SqlQuery<int>($"""SELECT nextval('"OrderNumberSeq"')::int AS "Value" """).SingleAsync(cancellationToken);
+        // SQLite (pruebas): una sola conexión a la vez; el índice único cuida el resto.
+        return (await db.Orders.MaxAsync(o => (int?)o.Number, cancellationToken) ?? 0) + 1;
+    }
+
+    public Task<Order?> FindOrderAsync(Guid id, CancellationToken cancellationToken) => db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public Task<Customer?> FindCustomerAsync(Guid id, CancellationToken cancellationToken) => db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public Task<RepairRequest?> FindRepairRequestAsync(Guid orderId, CancellationToken cancellationToken)
+        => db.RepairRequests.AsNoTracking().FirstOrDefaultAsync(r => r.OrderId == orderId, cancellationToken);
+
+    public Task<Appointment?> FindAppointmentAsync(Guid orderId, CancellationToken cancellationToken)
+        => db.Appointments.AsNoTracking().FirstOrDefaultAsync(a => a.OrderId == orderId, cancellationToken);
+
+    public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+}

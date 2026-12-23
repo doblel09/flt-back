@@ -1,6 +1,7 @@
 using Flt.Domain;
 using Flt.Domain.Agenda;
 using Flt.Domain.Files;
+using Flt.Domain.Orders;
 using Flt.Domain.Availability;
 using Flt.Domain.Settings;
 using Flt.Infrastructure.Identity;
@@ -24,6 +25,9 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<Appointment> Appointments => Set<Appointment>();
     public DbSet<SlotHold> SlotHolds => Set<SlotHold>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -115,6 +119,55 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
             // Lo que se consulta: las citas de un área en un rango de horas.
             e.HasIndex(x => new { x.Area, x.StartUtc });
+        });
+
+        // El consecutivo de las órdenes: en PostgreSQL es una secuencia (nunca repite un número).
+        if (Database.IsNpgsql()) modelBuilder.HasSequence<int>("OrderNumberSeq");
+
+        modelBuilder.Entity<Customer>(e =>
+        {
+            e.ToTable("Customers");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(RepairRequestRules.MaxNameLength).IsRequired();
+            e.Property(x => x.Phone).HasMaxLength(10).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(RepairRequestRules.MaxEmailLength).IsRequired();
+            e.Property(x => x.NormalizedEmail).HasMaxLength(RepairRequestRules.MaxEmailLength).IsRequired();
+            e.HasIndex(x => x.NormalizedEmail).IsUnique();
+        });
+
+        modelBuilder.Entity<Order>(e =>
+        {
+            e.ToTable("Orders");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Channel).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.PaymentMethod).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Address).HasMaxLength(RepairRequestRules.MaxAddressLength).IsRequired();
+            e.Property(x => x.City).HasMaxLength(RepairRequestRules.MaxCityLength).IsRequired();
+            e.Property(x => x.Reference).HasMaxLength(RepairRequestRules.MaxReferenceLength);
+            e.Property(x => x.DistanceKm).HasPrecision(8, 1);
+            e.Property(x => x.BaseFee).HasPrecision(12, 2);
+            e.Property(x => x.DistanceFee).HasPrecision(12, 2);
+            e.Property(x => x.Total).HasPrecision(12, 2);
+            e.Property(x => x.TermsVersion).HasMaxLength(16).IsRequired();
+            e.Property(x => x.TrackingCode).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => x.TrackingCode).IsUnique();
+            e.HasIndex(x => x.CustomerId);
+        });
+
+        modelBuilder.Entity<RepairRequest>(e =>
+        {
+            e.ToTable("RepairRequests");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.BrandName).HasMaxLength(Flt.Domain.Settings.Brand.MaxNameLength).IsRequired();
+            e.Property(x => x.Model).HasMaxLength(RepairRequestRules.MaxModelLength);
+            e.Property(x => x.Symptoms).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(RepairRequestRules.MaxDescriptionLength);
+            e.Property(x => x.PropertyType).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Ignore(x => x.SymptomList);
+            e.HasIndex(x => x.OrderId).IsUnique();
         });
 
         modelBuilder.Entity<StoredFile>(e =>

@@ -36,6 +36,10 @@ public sealed class BlazorEmailRenderer : IEmailRenderer
                 EmailContent.CreatePasswordSubject, await HtmlOf<CreatePasswordEmail>(m), EmailText.CreatePassword(m)),
             PasswordChangedModel m => new RenderedEmail(
                 EmailContent.PasswordChangedSubject, await HtmlOf<PasswordChangedEmail>(m), EmailText.PasswordChanged(m)),
+            OrderReceivedModel m => new RenderedEmail(
+                EmailContent.OrderReceivedSubject, await HtmlOf<OrderReceivedEmail>(m), EmailText.OrderReceived(m)),
+            NewOrderModel m => new RenderedEmail(
+                EmailContent.NewOrderSubject(m.OrderNumber), await HtmlOf<NewOrderEmail>(m), EmailText.NewOrder(m)),
             _ => throw new NotSupportedException($"No hay plantilla para el modelo {model.GetType().Name}."),
         };
     }

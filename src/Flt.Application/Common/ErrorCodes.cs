@@ -19,6 +19,7 @@ public static class ErrorCodes
     public const string InvalidRequest = "SOLICITUD_INVALIDA";
     public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
     public const string InternalError = "ERROR_INTERNO";
+    public const string OutOfZone = "FUERA_DE_COBERTURA";
     public const string NoFile = "ARCHIVO_FALTANTE";
     public const string FileTooLarge = "ARCHIVO_DEMASIADO_GRANDE";
     public const string InvalidFile = "ARCHIVO_INVALIDO";

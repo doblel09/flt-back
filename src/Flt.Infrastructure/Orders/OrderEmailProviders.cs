@@ -1,0 +1,77 @@
+using System.Globalization;
+using Flt.Application.Passwords;
+using Flt.Application.Emails;
+using Flt.Application.Orders;
+using Flt.Domain;
+using Flt.Domain.Orders;
+
+namespace Flt.Infrastructure.Orders;
+
+internal static class OrderEmailFacts
+{
+    public static string Money(decimal amount) => "RD$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+
+    public static string SymptomText(RepairRequest repair)
+    {
+        string[] names = repair.SymptomList.Select(s => s switch
+        {
+            RepairSymptom.NoRing => "No suena al tocar el timbre",
+            RepairSymptom.NoAudio => "No se escucha o se oye mal",
+            RepairSymptom.DoesNotOpen => "No abre la puerta",
+            RepairSymptom.NoImage => "No se ve la imagen",
+            _ => string.IsNullOrWhiteSpace(repair.Description) ? "Otro problema" : $"Otro problema: {repair.Description}",
+        }).ToArray();
+        return string.Join("; ", names);
+    }
+}
+
+/// <summary>«Recibimos tu solicitud»: se arma al enviar, con lo que hay guardado en la orden.</summary>
+public sealed class OrderReceivedModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
+{
+    public EmailTemplate Template => EmailTemplate.OrderReceived;
+
+    public async Task<IEmailModel> BuildAsync(OutgoingEmail email, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
+        var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
+        var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken);
+
+        return new OrderReceivedModel
+        {
+            Name = customer.Name.Split(' ')[0],
+            OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+            Service = OrderTexts.RepairService,
+            Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
+            Address = $"{order.Address}, {order.City}",
+            Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
+            OrderLink = $"{web.Root}/mi-orden/{order.TrackingCode}",
+        };
+    }
+}
+
+/// <summary>«Nueva solicitud» para el técnico.</summary>
+public sealed class NewOrderModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
+{
+    public EmailTemplate Template => EmailTemplate.NewOrder;
+
+    public async Task<IEmailModel> BuildAsync(OutgoingEmail email, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
+        var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
+        var repair = await orders.FindRepairRequestAsync(order.Id, cancellationToken) ?? throw new InvalidOperationException("La solicitud ya no existe.");
+        var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken);
+
+        return new NewOrderModel
+        {
+            OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+            CustomerName = customer.Name,
+            Phone = customer.Phone,
+            Brand = repair.BrandName,
+            Symptoms = OrderEmailFacts.SymptomText(repair),
+            Address = $"{order.Address}, {order.City}",
+            Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
+            Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
+            PanelLink = $"{web.Root}/panel",
+        };
+    }
+}

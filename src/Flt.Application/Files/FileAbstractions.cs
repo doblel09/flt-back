@@ -44,6 +44,8 @@ public interface IFileStore
     /// <summary>Los archivos sin dueño creados antes del límite.</summary>
     Task<IReadOnlyList<StoredFile>> ListOrphansAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<StoredFile>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     void Remove(StoredFile file);
 
     Task SaveAsync(CancellationToken cancellationToken);

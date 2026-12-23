@@ -21,6 +21,37 @@ internal static class EmailText
         EmailContent.PasswordChangedSessions,
         EmailContent.PasswordChangedWasNotYouQuestion + EmailContent.PasswordChangedWasNotYouAnswer);
 
+    public static string OrderReceived(OrderReceivedModel model) => Compose(
+        EmailContent.OrderReceivedSubject,
+        EmailContent.Greeting(model.Name),
+        EmailContent.OrderReceivedIntro(model.Appointment is not null),
+        string.Join("\n", new[]
+        {
+            $"Orden: {model.OrderNumber}",
+            $"Servicio: {model.Service}",
+            model.Appointment is null ? "" : $"Cita: {model.Appointment}",
+            $"Dirección: {model.Address}",
+            model.Total is null ? "" : $"Pagas al recibir la visita: {model.Total}",
+        }.Where(l => l.Length > 0)),
+        $"{EmailContent.OrderReceivedButton}:\n{model.OrderLink}",
+        EmailContent.OrderReceivedCancelNote(model.Appointment is not null));
+
+    public static string NewOrder(NewOrderModel model) => Compose(
+        EmailContent.NewOrderSubject(model.OrderNumber),
+        EmailContent.NewOrderIntro(model.Appointment is not null),
+        string.Join("\n", new[]
+        {
+            $"Orden: {model.OrderNumber}",
+            $"Cliente: {model.CustomerName}",
+            $"Celular: {model.Phone}",
+            $"Marca: {model.Brand}",
+            $"Síntomas: {model.Symptoms}",
+            $"Dirección: {model.Address}",
+            model.Appointment is null ? "" : $"Cita: {model.Appointment}",
+            model.Total is null ? "" : $"Cobro de la visita: {model.Total}",
+        }.Where(l => l.Length > 0)),
+        $"{EmailContent.NewOrderButton}:\n{model.PanelLink}");
+
     private static string Compose(string title, params string[] paragraphs)
     {
         var parts = new List<string> { "FLT TECHNOLOGIES", title };

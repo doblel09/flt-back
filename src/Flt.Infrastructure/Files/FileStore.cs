@@ -14,6 +14,9 @@ public sealed class FileStore(FltDbContext db) : IFileStore
     public async Task<IReadOnlyList<StoredFile>> ListOrphansAsync(DateTime createdBeforeUtc, CancellationToken cancellationToken)
         => await db.Files.Where(f => f.OwnerId == null && f.CreatedAtUtc <= createdBeforeUtc).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<StoredFile>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => await db.Files.Where(f => ids.Contains(f.Id)).ToListAsync(cancellationToken);
+
     public void Remove(StoredFile file) => db.Files.Remove(file);
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);

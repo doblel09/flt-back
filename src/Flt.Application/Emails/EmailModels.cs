@@ -36,3 +36,67 @@ public sealed record PasswordChangedModel : IEmailModel
     public IReadOnlyList<string> MissingFields()
         => ChangedAt == default ? [nameof(ChangedAt)] : [];
 }
+
+/// <summary>«Recibimos tu solicitud»: va al cliente al crear la orden (diseño correo-orden-recibida).</summary>
+public sealed record OrderReceivedModel : IEmailModel
+{
+    public string? Name { get; init; }
+
+    public required string OrderNumber { get; init; }
+
+    public required string Service { get; init; }
+
+    /// <summary>«Miércoles 23, 11:00 a. m.». Vacía si la orden quedó sin cita (no se pudo medir la distancia).</summary>
+    public string? Appointment { get; init; }
+
+    public required string Address { get; init; }
+
+    /// <summary>«RD$1,420». Vacío si no hubo cobro.</summary>
+    public string? Total { get; init; }
+
+    /// <summary>El enlace para ver la orden (013), armado con el código de seguimiento.</summary>
+    public required string OrderLink { get; init; }
+
+    public IReadOnlyList<string> MissingFields()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
+        if (string.IsNullOrWhiteSpace(Service)) missing.Add(nameof(Service));
+        if (string.IsNullOrWhiteSpace(Address)) missing.Add(nameof(Address));
+        if (string.IsNullOrWhiteSpace(OrderLink)) missing.Add(nameof(OrderLink));
+        return missing;
+    }
+}
+
+/// <summary>«Nueva solicitud»: avisa al técnico para que apruebe la cita o coordine una orden sin cita.</summary>
+public sealed record NewOrderModel : IEmailModel
+{
+    public required string OrderNumber { get; init; }
+
+    public required string CustomerName { get; init; }
+
+    public required string Phone { get; init; }
+
+    public required string Brand { get; init; }
+
+    public required string Symptoms { get; init; }
+
+    public required string Address { get; init; }
+
+    public string? Appointment { get; init; }
+
+    public string? Total { get; init; }
+
+    public required string PanelLink { get; init; }
+
+    public IReadOnlyList<string> MissingFields()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
+        if (string.IsNullOrWhiteSpace(CustomerName)) missing.Add(nameof(CustomerName));
+        if (string.IsNullOrWhiteSpace(Phone)) missing.Add(nameof(Phone));
+        if (string.IsNullOrWhiteSpace(Address)) missing.Add(nameof(Address));
+        if (string.IsNullOrWhiteSpace(PanelLink)) missing.Add(nameof(PanelLink));
+        return missing;
+    }
+}

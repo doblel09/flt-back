@@ -1,0 +1,125 @@
+namespace Flt.Domain.Orders;
+
+public enum OrderType { Repair }
+
+public enum OrderStatus { Pending }
+
+/// <summary>Por dónde llegó la orden.</summary>
+public enum OrderChannel { Web, Chatbot }
+
+public enum PaymentMethod { Cash, Transfer }
+
+public enum PropertyType { House, Apartment, Building }
+
+public enum RepairSymptom { NoRing, NoAudio, DoesNotOpen, NoImage, Other }
+
+/// <summary>Quien pide el servicio. Se reutiliza por correo: una persona con varias órdenes es un solo cliente.</summary>
+public sealed class Customer
+{
+    // Para EF Core.
+    private Customer() { }
+
+    public Guid Id { get; private set; }
+    public string Name { get; private set; } = "";
+    public string Phone { get; private set; } = "";
+    public string Email { get; private set; } = "";
+
+    /// <summary>El correo en minúsculas: «Ana@x.com» y «ana@x.com» son la misma persona.</summary>
+    public string NormalizedEmail { get; private set; } = "";
+
+    public static Customer Create(string name, string phone, string email)
+    {
+        var customer = new Customer { Id = Guid.NewGuid() };
+        customer.Update(name, phone, email);
+        return customer;
+    }
+
+    public void Update(string name, string phone, string email)
+    {
+        Name = name;
+        Phone = phone;
+        Email = email;
+        NormalizedEmail = email.ToLowerInvariant();
+    }
+}
+
+/// <summary>La orden: lo que pidió el cliente, dónde, cuánto se cobró y qué aceptó. Los montos se guardan tal cual se calcularon (TAR-05).</summary>
+public sealed class Order
+{
+    // Para EF Core.
+    private Order() { }
+
+    public Guid Id { get; private set; }
+
+    /// <summary>Consecutivo visible: 1, 2, 3… se muestra como «0001».</summary>
+    public int Number { get; private set; }
+
+    public OrderType Type { get; private set; }
+    public OrderStatus Status { get; private set; }
+    public OrderChannel Channel { get; private set; }
+    public Guid CustomerId { get; private set; }
+    public string Address { get; private set; } = "";
+    public string City { get; private set; } = "";
+    public string? Reference { get; private set; }
+    public double Latitude { get; private set; }
+    public double Longitude { get; private set; }
+
+    /// <summary>Vacío si no se pudo medir la distancia (TAR-06): la orden queda sin cobro y sin cita.</summary>
+    public decimal? DistanceKm { get; private set; }
+    public decimal? BaseFee { get; private set; }
+    public decimal? DistanceFee { get; private set; }
+    public decimal? Total { get; private set; }
+
+    public PaymentMethod PaymentMethod { get; private set; }
+    public DateTime TermsAcceptedAtUtc { get; private set; }
+    public string TermsVersion { get; private set; } = "";
+
+    /// <summary>Un código al azar para consultar la orden sin cuenta (013). No se puede adivinar.</summary>
+    public string TrackingCode { get; private set; } = "";
+
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public static Order CreateRepair(
+        Guid id, int number, OrderChannel channel, Guid customerId, string address, string city, string? reference, double latitude, double longitude,
+        decimal? distanceKm, decimal? baseFee, decimal? distanceFee, decimal? total, PaymentMethod paymentMethod, string termsVersion, string trackingCode, DateTime nowUtc)
+        => new()
+        {
+            Id = id, Number = number, Type = OrderType.Repair, Status = OrderStatus.Pending, Channel = channel, CustomerId = customerId,
+            Address = address, City = city, Reference = reference, Latitude = latitude, Longitude = longitude,
+            DistanceKm = distanceKm, BaseFee = baseFee, DistanceFee = distanceFee, Total = total, PaymentMethod = paymentMethod,
+            TermsAcceptedAtUtc = nowUtc, TermsVersion = termsVersion, TrackingCode = trackingCode, CreatedAtUtc = nowUtc,
+        };
+}
+
+/// <summary>Lo propio de una reparación: marca, modelo, síntomas y tipo de inmueble. Una por orden.</summary>
+public sealed class RepairRequest
+{
+    // Para EF Core.
+    private RepairRequest() { }
+
+    public Guid Id { get; private set; }
+    public Guid OrderId { get; private set; }
+
+    /// <summary>La marca de la lista; vacía si el cliente eligió «Otra».</summary>
+    public Guid? BrandId { get; private set; }
+
+    /// <summary>El nombre de la marca tal como se vio al pedir (o lo que escribió el cliente en «Otra»).</summary>
+    public string BrandName { get; private set; } = "";
+
+    public string? Model { get; private set; }
+
+    /// <summary>Los síntomas separados por coma, con el nombre de cada <see cref="RepairSymptom"/>.</summary>
+    public string Symptoms { get; private set; } = "";
+
+    public string? Description { get; private set; }
+    public PropertyType PropertyType { get; private set; }
+
+    public IReadOnlyList<RepairSymptom> SymptomList => Symptoms.Length == 0 ? [] : Symptoms.Split(',').Select(Enum.Parse<RepairSymptom>).ToList();
+
+    public static RepairRequest Create(Guid orderId, Guid? brandId, string brandName, string? model, IEnumerable<RepairSymptom> symptoms, string? description, PropertyType propertyType)
+        => new()
+        {
+            Id = Guid.NewGuid(), OrderId = orderId, BrandId = brandId, BrandName = brandName, Model = model,
+            Symptoms = string.Join(',', symptoms), Description = description, PropertyType = propertyType,
+        };
+}

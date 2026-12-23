@@ -20,6 +20,24 @@ public static class EmailContent
     public const string PasswordChangedWasNotYouQuestion = "¿No fuiste tú?";
     public const string PasswordChangedWasNotYouAnswer = " Pide un enlace nuevo en la página de acceso, con “Olvidé mi contraseña”, y avisa al administrador.";
 
+    public const string OrderReceivedSubject = "Recibimos tu solicitud";
+    public const string OrderReceivedPreheader = "Tu solicitud de reparación llegó.";
+    public const string OrderReceivedButton = "Ver mi orden";
+
+    public static string OrderReceivedIntro(bool hasAppointment)
+        => hasAppointment ? "Tu cita está pendiente. Te escribiremos cuando la aprobemos."
+            : "Tu solicitud está pendiente. Te escribiremos para coordinar la visita.";
+
+    public static string OrderReceivedCancelNote(bool hasAppointment)
+        => hasAppointment ? "Puedes cancelar desde ese enlace hasta 6 horas antes de la cita." : "Desde ese enlace puedes ver el estado de tu orden.";
+
+    public static string NewOrderSubject(string number) => $"Nueva solicitud {number}";
+    public const string NewOrderPreheader = "Llegó una solicitud de reparación.";
+    public const string NewOrderButton = "Abrir el panel";
+
+    public static string NewOrderIntro(bool hasAppointment)
+        => hasAppointment ? "Llegó una solicitud de reparación con cita pendiente de aprobar." : "Llegó una solicitud de reparación sin cita: hay que coordinar la visita con el cliente.";
+
     public static string Greeting(string? name) => string.IsNullOrWhiteSpace(name) ? "" : $"Hola, {name.Trim()}.";
 
     public static string ValidityPhrase(TimeSpan validFor)

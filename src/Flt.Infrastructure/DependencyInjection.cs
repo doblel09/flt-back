@@ -98,6 +98,11 @@ public static class DependencyInjection
         else
             services.AddSingleton<ITravelTimeProvider>(sp => new GoogleRoutesTravelTimeProvider(new HttpClient(), sp.GetRequiredService<IOptions<TravelOptions>>())); // un solo HttpClient: sin paquetes extra
 
+        // Órdenes de reparación (012).
+        services.AddScoped<Flt.Application.Orders.IOrderStore, Flt.Infrastructure.Orders.OrderStore>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.OrderReceivedModelProvider>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.NewOrderModelProvider>();
+
         // Archivos (011).
         services.AddFltFiles(configuration);
 

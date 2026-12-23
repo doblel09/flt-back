@@ -1,0 +1,10 @@
+@* Una línea «Etiqueta … valor» de la tarjeta (docs/diseno/html/correo-orden-recibida.html). *@
+<tr><td style="padding: 0 32px; font-family: Inter, Arial, Helvetica, sans-serif; font-size: 16px; line-height: 24px; color: #04143C"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td style="padding: 11px 0; border-bottom: 1px solid #D5DCEA; color: #55617A; vertical-align: top">@Label</td><td style="padding: 11px 0 11px 20px; border-bottom: 1px solid #D5DCEA; text-align: right; vertical-align: top; @(Strong ? "font-weight: 600;" : "")">@Value</td></tr></tbody></table></td></tr>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+
+    [Parameter] public bool Strong { get; set; }
+}

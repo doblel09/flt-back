@@ -1,0 +1,23 @@
+@* «Recibimos tu solicitud» (docs/diseno/html/correo-orden-recibida.html). *@
+<EmailLayout Subject="@EmailContent.OrderReceivedSubject" Preheader="@EmailContent.OrderReceivedPreheader" Title="@EmailContent.OrderReceivedSubject">
+    <EmailGreeting Name="@Model.Name" />
+    <EmailRow Bottom="20">@EmailContent.OrderReceivedIntro(Model.Appointment is not null)</EmailRow>
+    <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
+    <EmailDetail Label="Servicio" Value="@Model.Service" />
+    @if (Model.Appointment is not null)
+    {
+        <EmailDetail Label="Cita" Value="@Model.Appointment" />
+    }
+    <EmailDetail Label="Dirección" Value="@Model.Address" />
+    @if (Model.Total is not null)
+    {
+        <EmailDetail Label="Pagas al recibir la visita" Value="@Model.Total" Strong="true" />
+    }
+    <EmailRow Bottom="12"> </EmailRow>
+    <EmailButton Url="@Model.OrderLink" Label="@EmailContent.OrderReceivedButton" />
+    <EmailRow Bottom="32" Muted="true">@EmailContent.OrderReceivedCancelNote(Model.Appointment is not null)</EmailRow>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public OrderReceivedModel Model { get; set; } = default!;
+}
