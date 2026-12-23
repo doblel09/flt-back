@@ -1,0 +1,16 @@
+# Rutas públicas del túnel (ejemplo). Se registran en el panel de Cloudflare (Zero Trust > Networks > Tunnels >
+# Public hostnames) con este mismo contenido, o se usan tal cual si el túnel se administra con archivo
+# (reemplaza ${PUBLIC_DOMAIN} por el dominio real: cloudflared no expande variables).
+# Solo salen estas tres rutas. PostgreSQL (5432) y la administración de Garage (3903) NO se publican,
+# y todo lo demás responde 404.
+ingress:
+  # La web.
+  - hostname: ${PUBLIC_DOMAIN}
+    service: http://web:3000
+  # La API.
+  - hostname: api.${PUBLIC_DOMAIN}
+    service: http://api:8080
+  # Los archivos (enlaces temporales firmados de las fotos).
+  - hostname: archivos.${PUBLIC_DOMAIN}
+    service: http://garage:3900
+  - service: http_status:404
