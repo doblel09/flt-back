@@ -1,3 +1,4 @@
+using Flt.IntegrationTests.Support;
 using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
@@ -70,8 +71,25 @@ public class PostgresMigrationsTests : IAsyncLifetime
             await Query("SELECT table_schema || '.' || table_name FROM information_schema.tables " +
                         "WHERE table_name = '__EFMigrationsHistory' ORDER BY 1"));
         // Cada historial guarda solo las migraciones de su contexto.
-        Assert.Single(await Query("SELECT \"MigrationId\" FROM identity.\"__EFMigrationsHistory\""));
-        Assert.Single(await Query("SELECT \"MigrationId\" FROM public.\"__EFMigrationsHistory\""));
+        var identityMigrations = await Query("SELECT \"MigrationId\" FROM identity.\"__EFMigrationsHistory\"");
+        var businessMigrations = await Query("SELECT \"MigrationId\" FROM public.\"__EFMigrationsHistory\"");
+        Assert.Contains(identityMigrations, m => m.EndsWith("_AddIdentityTables"));
+        Assert.DoesNotContain(businessMigrations, m => m.EndsWith("_AddIdentityTables"));
+    }
+
+    [Fact]
+    public async Task Identity_tables_live_only_in_the_identity_schema()
+    {
+        await using (var identity = NewIdentityContext()) await identity.Database.MigrateAsync();
+        await using (var flt = NewFltContext()) await flt.Database.MigrateAsync();
+
+        var identityTables = await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'identity' ORDER BY 1");
+        Assert.Contains("Users", identityTables);
+        Assert.Contains("Roles", identityTables);
+        Assert.Contains("UserRoles", identityTables);
+        // En `public` no cae ninguna tabla de Identity: solo el historial del negocio.
+        Assert.Equal(["__EFMigrationsHistory"],
+            await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"));
     }
 }
 
@@ -91,13 +109,17 @@ public class PostgresStartupTests : IAsyncLifetime
     public async Task DisposeAsync() => await _postgres.DisposeAsync();
 
     [Fact]
-    public async Task The_api_applies_both_contexts_migrations_on_startup_and_returns_200()
+    public async Task The_api_applies_both_contexts_migrations_creates_the_initial_users_and_returns_200()
     {
         using var factory = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Testing");
             b.UseSetting("ConnectionStrings:Flt", _postgres.GetConnectionString());
             b.UseSetting("Database:MigrateOnStartup", "true");
+            b.UseSetting("InitialUsers:Administrator:Email", ApiFactory.AdministratorEmail);
+            b.UseSetting("InitialUsers:Technician:Email", ApiFactory.TechnicianEmail);
+            b.UseSetting("InitialUsers:Salesperson:Email", ApiFactory.SalespersonEmail);
+            b.UseSetting("InitialUsers:DefaultPassword", ApiFactory.DefaultPassword);
         });
         using var client = factory.CreateClient();
 
@@ -114,5 +136,12 @@ public class PostgresStartupTests : IAsyncLifetime
             Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         }
+
+        // USR-05 de punta a punta: la API creó los tres usuarios al iniciar, con su rol.
+        var users = await scope.ServiceProvider.GetRequiredService<FltIdentityDbContext>().Users.AsNoTracking().ToListAsync();
+        Assert.Equal(3, users.Count);
+        Assert.Equal(
+            [Flt.Domain.Role.Administrator, Flt.Domain.Role.Technician, Flt.Domain.Role.Salesperson],
+            users.Select(u => u.Role).Order().ToArray());
     }
 }
