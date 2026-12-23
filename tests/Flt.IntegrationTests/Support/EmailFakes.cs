@@ -69,6 +69,7 @@ public static class EmailTestApp
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(sender);
+            services.RemoveAll<IEmailModelProvider>(); // los de verdad (005) salen: aquí mandan los de prueba
             foreach (var provider in all) services.AddSingleton(provider);
         });
     }

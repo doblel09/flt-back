@@ -42,6 +42,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Auth:SigningKey"] = SigningKey,
         ["Auth:SessionCleanup:Enabled"] = "false",
         ["Emails:Dispatch:Enabled"] = "false",
+        ["Web:BaseUrl"] = "https://www.flt.example",
     };
 
     private readonly Action<IServiceCollection>? _configureServices;

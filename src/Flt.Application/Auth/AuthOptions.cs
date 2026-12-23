@@ -25,10 +25,24 @@ public sealed class AuthOptions
 
     public SessionCleanupOptions SessionCleanup { get; set; } = new();
 
+    public PasswordLinkOptions PasswordLink { get; set; } = new();
+
     public TimeSpan AccessLifetime => TimeSpan.FromMinutes(AccessTokenMinutes);
     public TimeSpan RefreshLifetime => TimeSpan.FromDays(RefreshTokenDays);
     public TimeSpan PendingLifetime => TimeSpan.FromMinutes(PendingMinutes);
     public TimeSpan LockoutDuration => TimeSpan.FromMinutes(LockoutMinutes);
+}
+
+/// <summary>El enlace para crear la contraseña (005).</summary>
+public sealed class PasswordLinkOptions
+{
+    /// <summary>Cuánto vale el enlace desde que se genera, que es al enviar el correo.</summary>
+    public int LifetimeMinutes { get; set; } = 60;
+
+    /// <summary>Solicitudes que se aceptan por cuenta en una hora.</summary>
+    public int MaxPerHour { get; set; } = 3;
+
+    public TimeSpan Lifetime => TimeSpan.FromMinutes(LifetimeMinutes);
 }
 
 public sealed class SessionCleanupOptions

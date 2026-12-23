@@ -40,4 +40,7 @@ internal sealed class OutgoingEmailStore(FltDbContext db) : IOutgoingEmailStore
             .ThenBy(e => e.Id)
             .Take(take)
             .ToListAsync(cancellationToken);
+
+    public Task<int> CountSinceAsync(EmailTemplate template, Guid referenceId, DateTimeOffset since, CancellationToken cancellationToken = default)
+        => db.OutgoingEmails.CountAsync(e => e.Template == template && e.ReferenceId == referenceId && e.CreatedAt > since, cancellationToken);
 }

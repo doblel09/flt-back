@@ -1,9 +1,12 @@
 using System.Net;
+using System.Text.RegularExpressions;
+using Flt.Application.Emails;
 using Flt.Domain;
 using Flt.Infrastructure.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Flt.IntegrationTests.Support;
 
@@ -29,11 +32,20 @@ public sealed class AuthApp : IDisposable
     public TestUser Salesperson { get; } = new(ApiFactory.SalespersonEmail, ApiFactory.DefaultPassword);
     public TestUser Administrator { get; } = new(ApiFactory.AdministratorEmail, ApiFactory.DefaultPassword);
 
-    private AuthApp(ApiFactory factory) => Factory = factory;
+    /// <summary>El envío de correos es falso: guarda lo que saldría por SMTP. Nada sale a la red.</summary>
+    public FakeEmailSender Mail { get; }
 
-    public static async Task<AuthApp> StartAsync(Action<Dictionary<string, string?>>? configure = null)
+    private AuthApp(ApiFactory factory, FakeEmailSender mail) => (Factory, Mail) = (factory, mail);
+
+    public static async Task<AuthApp> StartAsync(Action<Dictionary<string, string?>>? configure = null, Action<IServiceCollection>? configureServices = null)
     {
-        var app = new AuthApp(new ApiFactory(configure: configure, useTestAuthentication: false));
+        var mail = new FakeEmailSender();
+        var app = new AuthApp(new ApiFactory(configure: configure, useTestAuthentication: false, configureServices: services =>
+        {
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(mail);
+            configureServices?.Invoke(services);
+        }), mail);
         using var scope = app.Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<InitialUsersSeeder>().SeedAsync();
         return app;
@@ -112,6 +124,42 @@ public sealed class AuthApp : IDisposable
             await db.SaveChangesAsync();
             return 0;
         });
+
+    // --- correos ------------------------------------------------------------------------------------------
+
+    /// <summary>Corre una vuelta del envío de correos (la tarea de fondo está apagada en las pruebas).</summary>
+    public async Task<int> DispatchEmailsAsync()
+    {
+        using var scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<EmailDispatcher>().RunOnceAsync();
+    }
+
+    /// <summary>Los correos del buzón de prueba para ese destinatario, del más viejo al más nuevo.</summary>
+    public IReadOnlyList<RenderedEmail> MailTo(string recipient)
+        => Mail.Sent.Where(s => s.Recipient == recipient).Select(s => s.Email).ToList();
+
+    /// <summary>El token del enlace «crear contraseña» que trae un correo (viene después del #).</summary>
+    public static string TokenIn(RenderedEmail email)
+    {
+        var match = Regex.Match(email.Text, @"https://www\.flt\.example/acceso/contrasena#(?<token>[A-Za-z0-9_.\-]+)");
+        Assert.True(match.Success, "El correo no trae el enlace de crear contraseña.");
+        return match.Groups["token"].Value;
+    }
+
+    /// <summary>Pide el enlace como lo haría la persona, envía el correo y devuelve su token.</summary>
+    public async Task<string> RequestPasswordTokenAsync(TestUser user)
+    {
+        var before = MailTo(user.Email).Count;
+        var response = await NewClient().PostAsync("/v1/auth/password/link", new { email = user.Email });
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        await DispatchEmailsAsync();
+        var emails = MailTo(user.Email);
+        Assert.Equal(before + 1, emails.Count);
+        return TokenIn(emails[^1]);
+    }
+
+    public Task<HttpResponseMessage> SetPasswordAsync(string? token, string? password, string? confirm = null)
+        => NewClient().SendAsync(HttpMethod.Put, "/v1/auth/password", new { token, newPassword = password, confirmPassword = confirm ?? password });
 
     public void Dispose() => Factory.Dispose();
 }

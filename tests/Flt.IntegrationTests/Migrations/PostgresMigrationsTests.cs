@@ -122,6 +122,7 @@ public class PostgresStartupTests : IAsyncLifetime
             b.UseSetting("InitialUsers:Salesperson:Email", ApiFactory.SalespersonEmail);
             b.UseSetting("InitialUsers:DefaultPassword", ApiFactory.DefaultPassword);
             b.UseSetting("Auth:SigningKey", ApiFactory.SigningKey);
+            b.UseSetting("Web:BaseUrl", "https://www.flt.example");
         });
         using var client = factory.CreateClient();
 
