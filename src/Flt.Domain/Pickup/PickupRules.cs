@@ -18,6 +18,20 @@ public static class PickupRules
         return starts.ToList();
     }
 
+    /// <summary>
+    /// Lee el día («2026-03-11») y la hora («10:00») que manda el cliente. Solo valen horas en punto. Devuelve los campos que no valen
+    /// (<c>date</c>, <c>start</c>); si no hay ninguno, <paramref name="day"/> y <paramref name="minute"/> traen el valor.
+    /// </summary>
+    public static IReadOnlyList<string> ParseSlot(string? date, string? start, out DateOnly day, out int minute)
+    {
+        var bad = new List<string>();
+        if (!DateOnly.TryParseExact(date?.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out day)) bad.Add("date");
+        minute = 0;
+        if (!TimeOnly.TryParseExact(start?.Trim(), "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time) || time.Minute != 0) bad.Add("start");
+        else minute = time.Hour * 60;
+        return bad;
+    }
+
     /// <summary>Queda cupo si lo ocupado no llega al cupo del punto.</summary>
     public static bool HasRoom(int capacity, int occupied) => occupied < capacity;
 }

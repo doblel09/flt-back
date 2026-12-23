@@ -22,19 +22,21 @@ internal static class EmailText
         EmailContent.PasswordChangedWasNotYouQuestion + EmailContent.PasswordChangedWasNotYouAnswer);
 
     public static string OrderReceived(OrderReceivedModel model) => Compose(
-        EmailContent.OrderReceivedSubject,
+        EmailContent.OrderReceivedSubjectOf(model.IsStore),
         EmailContent.Greeting(model.Name),
-        EmailContent.OrderReceivedIntro(model.Appointment is not null),
+        model.IsStore ? EmailContent.OrderReceivedStoreIntro : EmailContent.OrderReceivedIntro(model.Appointment is not null),
         string.Join("\n", new[]
         {
             $"Orden: {model.OrderNumber}",
             $"Servicio: {model.Service}",
             model.Appointment is null ? "" : $"Cita: {model.Appointment}",
-            $"Dirección: {model.Address}",
-            model.Total is null ? "" : $"{(model.IsEquipment ? "Total de tu compra" : "Pagas al recibir la visita")}: {model.Total}",
+            model.IsStore ? $"Para recoger: {model.PickupAt}" : "",
+            model.IsStore ? $"Punto: {model.PickupPoint}" : "",
+            model.IsStore ? $"Pago: {model.Payment}" : $"Dirección: {model.Address}",
+            model.Total is null ? "" : $"{(model.IsEquipment || model.IsStore ? "Total de tu compra" : "Pagas al recibir la visita")}: {model.Total}",
         }.Where(l => l.Length > 0)),
         $"{EmailContent.OrderReceivedButton}:\n{model.OrderLink}",
-        EmailContent.OrderReceivedCancelNote(model.Appointment is not null));
+        model.IsStore ? EmailContent.OrderReceivedStoreCancelNote(model.Payment == "Transferencia") : EmailContent.OrderReceivedCancelNote(model.Appointment is not null));
 
     public static string AppointmentUpdated(AppointmentUpdatedModel model) => Compose(
         EmailContent.AppointmentUpdatedSubject(model.Kind),
@@ -50,8 +52,8 @@ internal static class EmailText
         $"{EmailContent.AppointmentUpdatedButton(model.Kind)}:\n{model.OrderLink}");
 
     public static string NewOrder(NewOrderModel model) => Compose(
-        EmailContent.NewOrderSubject(model.OrderNumber),
-        EmailContent.NewOrderIntro(model.Appointment is not null),
+        EmailContent.NewOrderSubject(model.OrderNumber, model.IsStore),
+        model.IsStore ? EmailContent.NewOrderStoreIntro : EmailContent.NewOrderIntro(model.Appointment is not null),
         string.Join("\n", new[]
         {
             $"Orden: {model.OrderNumber}",
@@ -59,11 +61,26 @@ internal static class EmailText
             $"Celular: {model.Phone}",
             model.Equipment is null ? $"Marca: {model.Brand}" : $"Equipos: {model.Equipment}",
             model.Equipment is null ? $"Síntomas: {model.Symptoms}" : "",
-            $"Dirección: {model.Address}",
+            model.IsStore ? $"Recoge: {model.PickupAt}" : "",
+            model.IsStore ? $"Punto: {model.PickupPoint}" : "",
+            model.IsStore ? $"Pago: {model.Payment}" : $"Dirección: {model.Address}",
             model.Appointment is null ? "" : $"Cita: {model.Appointment}",
             model.Total is null ? "" : $"{(model.Equipment is null ? "Cobro de la visita" : "Total")}: {model.Total}",
         }.Where(l => l.Length > 0)),
         $"{EmailContent.NewOrderButton}:\n{model.PanelLink}");
+
+    public static string StoreOrderReleased(StoreOrderReleasedModel model) => Compose(
+        EmailContent.StoreOrderReleasedSubject,
+        EmailContent.Greeting(model.Name),
+        EmailContent.StoreOrderReleasedIntro,
+        string.Join("\n", new[]
+        {
+            $"Orden: {model.OrderNumber}",
+            $"Productos: {model.Products}",
+            $"Hora de recogida: {model.PickupAt}",
+            $"Punto: {model.PickupPoint}",
+        }),
+        EmailContent.StoreOrderReleasedNote);
 
     public static string InvoiceIssued(InvoiceIssuedModel model) => Compose(
         EmailContent.InvoiceIssuedSubject(model.InvoiceNumber),

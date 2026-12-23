@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Flt.Application.Agenda;
 using Flt.Application.Audit;
 using Flt.Application.Availability;
 using Flt.Application.Common;
@@ -120,6 +121,39 @@ public sealed class PickupService(IPickupStore store, IAvailabilityStore blocks,
     {
         await EnsureExistsAsync(pointId, cancellationToken);
         return await availability.ApplyRangeAsync(Area.Electronics, request, cancellationToken, pointId);
+    }
+
+    // --- la recogida de una orden de tienda (025) --------------------------------------------------------
+
+    public Task<IExclusiveScope> BeginReservationAsync(Guid pointId, CancellationToken cancellationToken) => store.BeginExclusiveAsync(pointId, cancellationToken);
+
+    public async Task<PickupReservation> ReserveAsync(Guid pointId, string? date, string? start, Guid orderId, CancellationToken cancellationToken)
+    {
+        var point = await store.FindPointAsync(pointId, cancellationToken);
+        if (point is not { IsActive: true }) throw NotFound();
+
+        var bad = PickupRules.ParseSlot(date, start, out var day, out var minute);
+        if (bad.Count > 0)
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRequest, "Elige el día y la hora de recogida.", new { fields = bad });
+
+        var startUtc = LocalTime.ToUtc(day, minute);
+        var now = clock.UtcNow.UtcDateTime;
+        var offered = AvailabilityRules.IsInWindow(day, Today)
+            && startUtc > now
+            && PickupRules.HourStarts((await blocks.ListAsync(Area.Electronics, day, day, cancellationToken, pointId)).Select(b => (b.Start, b.End))).Contains(minute);
+        // Lo que ya tiene esta misma orden no ocupa lugar: así se puede cambiar de hora dentro del mismo punto.
+        var occupied = (await store.ListBookingsAsync([pointId], startUtc, startUtc.AddHours(1), cancellationToken))
+            .Count(b => b.OccupiesAt(now) && b.OrderId != orderId);
+        if (!offered || !PickupRules.HasRoom(point.HourlyCapacity, occupied))
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.SlotUnavailable, "Esa hora de recogida ya no está disponible. Elige otra.");
+
+        store.AddBooking(PickupBooking.Confirmed(pointId, startUtc, orderId, now));
+        return new PickupReservation(point, startUtc);
+    }
+
+    public async Task ReleaseOrderBookingsAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        foreach (var booking in await store.ListOpenBookingsOfOrderAsync(orderId, cancellationToken)) booking.Release();
     }
 
     private async Task EnsureExistsAsync(Guid pointId, CancellationToken cancellationToken)

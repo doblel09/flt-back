@@ -125,7 +125,7 @@ public class PostgresEquipmentOrderTests : IAsyncLifetime
 
         var results = await Task.WhenAll(
             Run(api, s => s.GetRequiredService<ITrackingService>().CancelAppointmentAsync(code, CancellationToken.None)),
-            Run(api, s => s.GetRequiredService<IOrderManagementService>().RejectAsync(orderId, new RejectAppointmentRequest("Sin cobertura"), CancellationToken.None)));
+            Run(api, s => s.GetRequiredService<IOrderManagementService>().RejectAsync(orderId, new RejectAppointmentRequest("Sin cobertura"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None)));
 
         Assert.Contains(true, results);
         Assert.Equal(3, await StockOf(api, productId));

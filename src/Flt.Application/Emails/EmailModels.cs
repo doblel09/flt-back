@@ -57,6 +57,18 @@ public sealed record OrderReceivedModel : IEmailModel
     /// <summary>021: una compra de equipos no se paga al recibir la visita; el pago inicial se acuerda después.</summary>
     public bool IsEquipment { get; init; }
 
+    /// <summary>025: una orden de tienda se recoge en un punto: no lleva dirección ni visita; trae el punto, la hora y la forma de pago.</summary>
+    public bool IsStore { get; init; }
+
+    /// <summary>025: «Punto Ficticio, Calle 1 #2».</summary>
+    public string? PickupPoint { get; init; }
+
+    /// <summary>025: «Jueves 12, 10:00 a. m.».</summary>
+    public string? PickupAt { get; init; }
+
+    /// <summary>025: «Efectivo al recoger» o «Transferencia».</summary>
+    public string? Payment { get; init; }
+
     /// <summary>El enlace para ver la orden (013), armado con el código de seguimiento.</summary>
     public required string OrderLink { get; init; }
 
@@ -65,7 +77,16 @@ public sealed record OrderReceivedModel : IEmailModel
         var missing = new List<string>();
         if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
         if (string.IsNullOrWhiteSpace(Service)) missing.Add(nameof(Service));
-        if (string.IsNullOrWhiteSpace(Address)) missing.Add(nameof(Address));
+        if (IsStore)
+        {
+            if (string.IsNullOrWhiteSpace(PickupPoint)) missing.Add(nameof(PickupPoint));
+            if (string.IsNullOrWhiteSpace(PickupAt)) missing.Add(nameof(PickupAt));
+        }
+        else if (string.IsNullOrWhiteSpace(Address))
+        {
+            missing.Add(nameof(Address));
+        }
+
         if (string.IsNullOrWhiteSpace(OrderLink)) missing.Add(nameof(OrderLink));
         return missing;
     }
@@ -119,6 +140,15 @@ public sealed record NewOrderModel : IEmailModel
     /// <summary>021: en una compra de equipos, los equipos pedidos («2 × Videoportero»). Con ello el correo no muestra marca ni síntomas.</summary>
     public string? Equipment { get; init; }
 
+    /// <summary>025: una orden de tienda no lleva dirección: el vendedor ve el punto y la hora de recogida.</summary>
+    public bool IsStore { get; init; }
+
+    public string? PickupPoint { get; init; }
+
+    public string? PickupAt { get; init; }
+
+    public string? Payment { get; init; }
+
     public required string Address { get; init; }
 
     public string? Appointment { get; init; }
@@ -133,8 +163,35 @@ public sealed record NewOrderModel : IEmailModel
         if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
         if (string.IsNullOrWhiteSpace(CustomerName)) missing.Add(nameof(CustomerName));
         if (string.IsNullOrWhiteSpace(Phone)) missing.Add(nameof(Phone));
-        if (string.IsNullOrWhiteSpace(Address)) missing.Add(nameof(Address));
+        if (!IsStore && string.IsNullOrWhiteSpace(Address)) missing.Add(nameof(Address));
+        if (IsStore && string.IsNullOrWhiteSpace(PickupAt)) missing.Add(nameof(PickupAt));
         if (string.IsNullOrWhiteSpace(PanelLink)) missing.Add(nameof(PanelLink));
+        return missing;
+    }
+}
+
+/// <summary>«Liberamos tu orden»: avisa al cliente que su orden de tienda se canceló porque no la recogió a tiempo (TIE-07).</summary>
+public sealed record StoreOrderReleasedModel : IEmailModel
+{
+    public string? Name { get; init; }
+
+    public required string OrderNumber { get; init; }
+
+    /// <summary>La hora en que debía recoger: «Jueves 12, 10:00 a. m.».</summary>
+    public required string PickupAt { get; init; }
+
+    public required string PickupPoint { get; init; }
+
+    /// <summary>Lo que había pedido: «2 × Teléfono de prueba».</summary>
+    public required string Products { get; init; }
+
+    public IReadOnlyList<string> MissingFields()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
+        if (string.IsNullOrWhiteSpace(PickupAt)) missing.Add(nameof(PickupAt));
+        if (string.IsNullOrWhiteSpace(PickupPoint)) missing.Add(nameof(PickupPoint));
+        if (string.IsNullOrWhiteSpace(Products)) missing.Add(nameof(Products));
         return missing;
     }
 }

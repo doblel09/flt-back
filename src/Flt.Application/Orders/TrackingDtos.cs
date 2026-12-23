@@ -10,9 +10,11 @@ public sealed record TrackingAppointmentDto(
 
 /// <summary>
 /// Lo que ve el cliente al abrir su enlace (SEG-01). Solo lo suyo y lo que ya sabe: nunca notas internas, ni el punto del mapa,
-/// ni el celular o el correo.
+/// ni el celular o el correo. En una orden de tienda (<c>Type</c> Store) no hay <c>Appointment</c>: <c>Pickup</c> trae el punto y la hora de recogida,
+/// <c>Address</c> y <c>City</c> vienen vacías y, si se paga por transferencia, <c>TransferAccounts</c> trae las cuentas activas.
 /// </summary>
 public sealed record TrackingDto(
     string Number, string Status, string Service, string Brand, string Address, string City, decimal? Total, string PaymentMethod,
     DateTime CreatedAt, TrackingAppointmentDto? Appointment, bool CanCancel, string? WhatsApp,
-    string Type = "Repair", IReadOnlyList<OrderLineDto>? Lines = null, decimal? DistanceKm = null, decimal? DistanceFee = null);
+    string Type = "Repair", IReadOnlyList<OrderLineDto>? Lines = null, decimal? DistanceKm = null, decimal? DistanceFee = null,
+    TrackingPickupDto? Pickup = null, TransferAccountsDto? TransferAccounts = null);

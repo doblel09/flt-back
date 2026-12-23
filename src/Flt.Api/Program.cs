@@ -36,6 +36,10 @@ if (builder.Configuration.GetValue("Storage:OrphanCleanupEnabled", true))
 if (builder.Configuration.GetValue("Privacy:ErasureEnabled", true))
     builder.Services.AddHostedService<Flt.Api.Orders.DataErasureService>();
 
+// Lo que no se recoge se libera 48 horas después de la hora de recogida (TIE-07). Las pruebas la apagan con Store:ReleaseEnabled.
+if (builder.Configuration.GetValue("Store:ReleaseEnabled", true))
+    builder.Services.AddHostedService<Flt.Api.Orders.StoreReleaseService>();
+
 var app = builder.Build();
 
 // BAS-02: la base se crea sola. Se activa con Database:MigrateOnStartup (contenedores); las pruebas lo apagan.

@@ -1,0 +1,15 @@
+@* «Liberamos tu orden»: la orden de tienda no se recogió a tiempo (TIE-07). No tiene diseño propio: usa la misma tarjeta del correo de orden recibida. *@
+<EmailLayout Subject="@EmailContent.StoreOrderReleasedSubject" Preheader="@EmailContent.StoreOrderReleasedPreheader" Title="@EmailContent.StoreOrderReleasedSubject">
+    <EmailGreeting Name="@Model.Name" />
+    <EmailRow Bottom="20">@EmailContent.StoreOrderReleasedIntro</EmailRow>
+    <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
+    <EmailDetail Label="Productos" Value="@Model.Products" />
+    <EmailDetail Label="Hora de recogida" Value="@Model.PickupAt" Strong="true" />
+    <EmailDetail Label="Punto" Value="@Model.PickupPoint" />
+    <EmailRow Bottom="12"> </EmailRow>
+    <EmailRow Bottom="32" Muted="true">@EmailContent.StoreOrderReleasedNote</EmailRow>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public StoreOrderReleasedModel Model { get; set; } = default!;
+}

@@ -1,6 +1,6 @@
 @* «Nueva solicitud» para el técnico. No tiene diseño propio: usa la misma tarjeta del correo de orden recibida. *@
-<EmailLayout Subject="@EmailContent.NewOrderSubject(Model.OrderNumber)" Preheader="@EmailContent.NewOrderPreheader" Title="@EmailContent.NewOrderSubject(Model.OrderNumber)">
-    <EmailRow Bottom="20">@EmailContent.NewOrderIntro(Model.Appointment is not null)</EmailRow>
+<EmailLayout Subject="@EmailContent.NewOrderSubject(Model.OrderNumber, Model.IsStore)" Preheader="@EmailContent.NewOrderPreheader" Title="@EmailContent.NewOrderSubject(Model.OrderNumber, Model.IsStore)">
+    <EmailRow Bottom="20">@(Model.IsStore ? EmailContent.NewOrderStoreIntro : EmailContent.NewOrderIntro(Model.Appointment is not null))</EmailRow>
     <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
     <EmailDetail Label="Cliente" Value="@Model.CustomerName" />
     <EmailDetail Label="Celular" Value="@Model.Phone" />
@@ -13,7 +13,16 @@
         <EmailDetail Label="Marca" Value="@Model.Brand" />
         <EmailDetail Label="Síntomas" Value="@Model.Symptoms" />
     }
-    <EmailDetail Label="Dirección" Value="@Model.Address" />
+    @if (Model.IsStore)
+    {
+        <EmailDetail Label="Recoge" Value="@Model.PickupAt" />
+        <EmailDetail Label="Punto" Value="@Model.PickupPoint" />
+        <EmailDetail Label="Pago" Value="@Model.Payment" />
+    }
+    else
+    {
+        <EmailDetail Label="Dirección" Value="@Model.Address" />
+    }
     @if (Model.Appointment is not null)
     {
         <EmailDetail Label="Cita" Value="@Model.Appointment" />

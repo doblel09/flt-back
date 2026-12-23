@@ -84,7 +84,7 @@ public class PostgresInitialPaymentTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
         using var approve = api.Services.CreateScope();
-        await approve.ServiceProvider.GetRequiredService<IOrderManagementService>().ApproveAsync(id, CancellationToken.None);
+        await approve.ServiceProvider.GetRequiredService<IOrderManagementService>().ApproveAsync(id, new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None);
         return id;
     }
 
@@ -109,8 +109,8 @@ public class PostgresInitialPaymentTests : IAsyncLifetime
         var id = await ApprovedOrder(api);
 
         var results = await Task.WhenAll(
-            Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(5000m, "Cash"), CancellationToken.None)),
-            Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(6000m, "Cash"), CancellationToken.None)));
+            Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(5000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None)),
+            Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(6000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None)));
 
         Assert.Equal(1, results.Count(r => r is null));
         var lost = Assert.Single(results, r => r is not null)!;
@@ -129,11 +129,11 @@ public class PostgresInitialPaymentTests : IAsyncLifetime
     {
         using var api = NewApi();
         var id = await ApprovedOrder(api);
-        Assert.Null(await Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(1000m, "Cash"), CancellationToken.None))); // saldo de 12,420
+        Assert.Null(await Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(1000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None))); // saldo de 12,420
 
         var results = await Task.WhenAll(
-            Run(api, s => s.RegisterPaymentAsync(id, new RegisterPaymentRequest(7000m, "Cash"), CancellationToken.None)),
-            Run(api, s => s.RegisterPaymentAsync(id, new RegisterPaymentRequest(7000m, "Cash"), CancellationToken.None)));
+            Run(api, s => s.RegisterPaymentAsync(id, new RegisterPaymentRequest(7000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None)),
+            Run(api, s => s.RegisterPaymentAsync(id, new RegisterPaymentRequest(7000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None)));
 
         Assert.Equal(1, results.Count(r => r is null));
         using var scope = api.Services.CreateScope();

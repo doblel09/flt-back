@@ -426,7 +426,10 @@ public class AppointmentManagementTests : OrdersTestBase
         var pending = (await Json(await Panel(api, HttpMethod.Get, "?status=Pending"))).EnumerateArray().ToArray();
         Assert.Equal([second.Id], pending.Select(o => o.GetProperty("id").GetGuid()));
         Assert.Equal(HttpStatusCode.BadRequest, (await Panel(api, HttpMethod.Get, "?status=Nada")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Panel(api, HttpMethod.Get, "", role: "Salesperson")).StatusCode);
+        // 025 (decisión 7): el vendedor ya entra a la lista, pero solo ve las órdenes de tienda: ninguna de estas reparaciones.
+        var salesperson = await Panel(api, HttpMethod.Get, "", role: "Salesperson");
+        Assert.Equal(HttpStatusCode.OK, salesperson.StatusCode);
+        Assert.Empty((await Json(salesperson)).EnumerateArray());
     }
 
     [Fact]

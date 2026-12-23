@@ -2,6 +2,7 @@ using System.Globalization;
 using Flt.Application.Passwords;
 using Flt.Application.Emails;
 using Flt.Application.Orders;
+using Flt.Application.Pickup;
 using Flt.Domain;
 using Flt.Domain.Orders;
 
@@ -10,6 +11,13 @@ namespace Flt.Infrastructure.Orders;
 internal static class OrderEmailFacts
 {
     public static string Money(decimal amount) => "RD$" + amount.ToString("N0", CultureInfo.InvariantCulture);
+
+    /// <summary>El punto («Nombre, dirección») y la hora de recogida («Jueves 12, 10:00 a. m.») de una orden de tienda.</summary>
+    public static async Task<(string Point, string PickupAt)> PickupAsync(Order order, IPickupStore pickupStore, CancellationToken cancellationToken)
+    {
+        var point = order.PickupPointId is { } id ? await pickupStore.FindPointAsync(id, cancellationToken) : null;
+        return (point is null ? "" : $"{point.Name}, {point.Address}", order.PickupAtUtc is { } at ? OrderTexts.AppointmentText(at) : "");
+    }
 
     public static string SymptomText(RepairRequest repair)
     {
@@ -26,7 +34,7 @@ internal static class OrderEmailFacts
 }
 
 /// <summary>«Recibimos tu solicitud»: se arma al enviar, con lo que hay guardado en la orden.</summary>
-public sealed class OrderReceivedModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
+public sealed class OrderReceivedModelProvider(IOrderStore orders, IPickupStore pickupStore, WebOptions web) : IEmailModelProvider
 {
     public EmailTemplate Template => EmailTemplate.OrderReceived;
 
@@ -35,6 +43,25 @@ public sealed class OrderReceivedModelProvider(IOrderStore orders, WebOptions we
         var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
         var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
         var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken);
+
+        // 025: una orden de tienda se recoge: lleva el punto y la hora, sin dirección ni cita.
+        if (order.IsStore)
+        {
+            var (point, pickupAt) = await OrderEmailFacts.PickupAsync(order, pickupStore, cancellationToken);
+            return new OrderReceivedModel
+            {
+                Name = customer.Name.Split(' ')[0],
+                OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+                Service = OrderTexts.ServiceOf(order),
+                Address = "",
+                Total = order.Total is { } storeTotal ? OrderEmailFacts.Money(storeTotal) : null,
+                IsStore = true,
+                PickupPoint = point,
+                PickupAt = pickupAt,
+                Payment = order.PaymentMethod == PaymentMethod.Transfer ? "Transferencia" : "Efectivo al recoger",
+                OrderLink = $"{web.Root}/mi-orden/{order.TrackingCode}",
+            };
+        }
 
         return new OrderReceivedModel
         {
@@ -81,7 +108,7 @@ public sealed class AppointmentUpdatedModelProvider(IOrderStore orders, WebOptio
 }
 
 /// <summary>«Nueva solicitud» para el técnico.</summary>
-public sealed class NewOrderModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
+public sealed class NewOrderModelProvider(IOrderStore orders, IPickupStore pickupStore, WebOptions web) : IEmailModelProvider
 {
     public EmailTemplate Template => EmailTemplate.NewOrder;
 
@@ -90,6 +117,29 @@ public sealed class NewOrderModelProvider(IOrderStore orders, WebOptions web) : 
         var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
         var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
         var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken);
+
+        // 025: la orden de tienda no tiene dirección ni cita: el vendedor ve qué se recoge, dónde y cuándo.
+        if (order.IsStore)
+        {
+            var storeLines = await orders.ListLinesAsync(order.Id, cancellationToken);
+            var (point, pickupAt) = await OrderEmailFacts.PickupAsync(order, pickupStore, cancellationToken);
+            return new NewOrderModel
+            {
+                OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+                CustomerName = customer.Name,
+                Phone = customer.Phone,
+                Brand = "",
+                Symptoms = "",
+                Equipment = string.Join("; ", storeLines.Select(l => $"{l.Quantity} × {l.ProductName}")),
+                IsStore = true,
+                PickupPoint = point,
+                PickupAt = pickupAt,
+                Payment = order.PaymentMethod == PaymentMethod.Transfer ? "Transferencia" : "Efectivo al recoger",
+                Address = "",
+                Total = order.Total is { } storeTotal ? OrderEmailFacts.Money(storeTotal) : null,
+                PanelLink = $"{web.Root}/panel",
+            };
+        }
 
         // 021: una compra de equipos no tiene marca ni síntomas; el técnico ve los equipos y cuántos son.
         if (order.IsEquipment)
@@ -123,6 +173,29 @@ public sealed class NewOrderModelProvider(IOrderStore orders, WebOptions web) : 
             Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
             Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
             PanelLink = $"{web.Root}/panel",
+        };
+    }
+}
+
+/// <summary>«Liberamos tu orden» (TIE-07): se arma al enviar, con la orden ya cancelada y el punto y la hora que tenía.</summary>
+public sealed class StoreOrderReleasedModelProvider(IOrderStore orders, IPickupStore pickupStore) : IEmailModelProvider
+{
+    public EmailTemplate Template => EmailTemplate.StoreOrderReleased;
+
+    public async Task<IEmailModel> BuildAsync(OutgoingEmail email, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
+        var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
+        var lines = await orders.ListLinesAsync(order.Id, cancellationToken);
+        var (point, pickupAt) = await OrderEmailFacts.PickupAsync(order, pickupStore, cancellationToken);
+
+        return new StoreOrderReleasedModel
+        {
+            Name = customer.Name.Split(' ')[0],
+            OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+            PickupAt = pickupAt,
+            PickupPoint = point,
+            Products = string.Join("; ", lines.Select(l => $"{l.Quantity} × {l.ProductName}")),
         };
     }
 }

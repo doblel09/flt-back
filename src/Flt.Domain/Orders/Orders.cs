@@ -1,7 +1,7 @@
 namespace Flt.Domain.Orders;
 
-/// <summary>Repair: reparación con visita de evaluación (012). Equipment: compra de equipos con instalación (021).</summary>
-public enum OrderType { Repair, Equipment }
+/// <summary>Repair: reparación con visita de evaluación (012). Equipment: compra de equipos con instalación (021). Store: electrónicos que el cliente recoge en un punto (025).</summary>
+public enum OrderType { Repair, Equipment, Store }
 
 /// <summary>
 /// Reparación: Pending → Confirmed → Evaluated → Closed. Compra de equipos (022): Pending → Confirmed → EnRoute (En camino, con el pago inicial)
@@ -108,7 +108,18 @@ public sealed class Order
     /// <summary>EQU-07: la factura de la compra, creada al recibir el pago inicial. Sin llave foránea: las facturas se conservan (016).</summary>
     public Guid? InvoiceId { get; private set; }
 
+    /// <summary>TIE-03, TIE-07 (025): el punto donde se recoge una orden de tienda. Vacío en las demás órdenes. Sin llave en el modelo de dominio: el punto solo se desactiva.</summary>
+    public Guid? PickupPointId { get; private set; }
+
+    /// <summary>TIE-07: la hora elegida para recoger (UTC). Desde aquí corren las 48 horas; cambiarla reinicia el plazo.</summary>
+    public DateTime? PickupAtUtc { get; private set; }
+
     public bool IsEquipment => Type == OrderType.Equipment;
+
+    public bool IsStore => Type == OrderType.Store;
+
+    /// <summary>TIE-07: el momento en que una orden de tienda sin recoger se libera (48 horas después de la hora de recogida).</summary>
+    public DateTime? ReleaseAtUtc => PickupAtUtc?.AddHours(StoreOrderRules.ReleaseHours);
 
     public bool HasInitialPayment => InitialPaymentAmount.HasValue;
 
@@ -178,6 +189,14 @@ public sealed class Order
         ClosedAtUtc = nowUtc;
     }
 
+    /// <summary>TIE-07: el vendedor cambia el punto o la hora de recogida de una orden de tienda pendiente. El plazo de 48 horas corre desde la hora nueva.</summary>
+    public void ChangePickup(Guid pickupPointId, DateTime pickupAtUtc)
+    {
+        if (!IsStore || Status != OrderStatus.Pending) throw new InvalidOperationException("Solo se cambia la recogida de una orden de tienda pendiente.");
+        PickupPointId = pickupPointId;
+        PickupAtUtc = pickupAtUtc;
+    }
+
     public void Cancel(DateTime nowUtc)
     {
         if (Status is not (OrderStatus.Pending or OrderStatus.Confirmed)) throw new InvalidOperationException("La orden ya no se puede cancelar.");
@@ -194,6 +213,17 @@ public sealed class Order
             Id = id, Number = number, Type = OrderType.Equipment, Status = OrderStatus.Pending, Channel = channel, CustomerId = customerId,
             Address = address, City = city, Reference = reference, Latitude = latitude, Longitude = longitude,
             DistanceKm = distanceKm, BaseFee = distanceKm is null ? null : 0m, DistanceFee = distanceFee, Total = total, PaymentMethod = paymentMethod,
+            TermsAcceptedAtUtc = nowUtc, TermsVersion = termsVersion, TrackingCode = trackingCode, CreatedAtUtc = nowUtc,
+        };
+
+    /// <summary>025: la orden de tienda no lleva dirección, ubicación ni distancia: solo el punto y la hora de recogida. Nace Pendiente (esperando la recogida).</summary>
+    public static Order CreateStore(
+        Guid id, int number, OrderChannel channel, Guid customerId, Guid pickupPointId, DateTime pickupAtUtc, decimal total, PaymentMethod paymentMethod,
+        string termsVersion, string trackingCode, DateTime nowUtc)
+        => new()
+        {
+            Id = id, Number = number, Type = OrderType.Store, Status = OrderStatus.Pending, Channel = channel, CustomerId = customerId,
+            Address = "", City = "", Total = total, PaymentMethod = paymentMethod, PickupPointId = pickupPointId, PickupAtUtc = pickupAtUtc,
             TermsAcceptedAtUtc = nowUtc, TermsVersion = termsVersion, TrackingCode = trackingCode, CreatedAtUtc = nowUtc,
         };
 

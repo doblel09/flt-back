@@ -103,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.OrderReceivedModelProvider>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.AppointmentUpdatedModelProvider>();
         services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.NewOrderModelProvider>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.StoreOrderReleasedModelProvider>();
 
         // Facturas y garantías (015).
         services.AddScoped<Flt.Application.Invoices.IInvoiceStore, Flt.Infrastructure.Invoices.InvoiceStore>();

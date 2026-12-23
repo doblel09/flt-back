@@ -175,6 +175,12 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Ignore(x => x.IsOpen);
             e.Ignore(x => x.IsDataErased);
             e.Ignore(x => x.IsEquipment);
+            e.Ignore(x => x.IsStore);
+            e.Ignore(x => x.ReleaseAtUtc);
+            // 025: el punto donde se recoge una orden de tienda. El punto solo se desactiva, nunca se borra.
+            e.HasOne<PickupPoint>().WithMany().HasForeignKey(x => x.PickupPointId).OnDelete(DeleteBehavior.Restrict);
+            // La tarea que libera lo que no se recoge busca las pendientes de tienda por su hora de recogida.
+            e.HasIndex(x => new { x.Type, x.Status, x.PickupAtUtc });
         });
 
         modelBuilder.Entity<OrderLine>(e =>
@@ -351,7 +357,9 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.ToTable("PickupBookings");
             e.HasKey(x => x.Id);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
-            // Sin llave a la orden: la orden de tienda llega con 025 y confirma el apartado después.
+            // 025: la recogida pertenece a la orden de tienda que la confirmó. Las órdenes no se borran.
+            e.HasOne<Order>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.OrderId);
             e.HasOne<PickupPoint>().WithMany().HasForeignKey(x => x.PickupPointId).OnDelete(DeleteBehavior.Restrict);
             // Lo que se consulta: lo que ocupa cada hora de un punto.
             e.HasIndex(x => new { x.PickupPointId, x.StartUtc });

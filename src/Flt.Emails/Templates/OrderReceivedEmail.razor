@@ -1,21 +1,30 @@
 @* «Recibimos tu solicitud» (docs/diseno/html/correo-orden-recibida.html). *@
-<EmailLayout Subject="@EmailContent.OrderReceivedSubject" Preheader="@EmailContent.OrderReceivedPreheader" Title="@EmailContent.OrderReceivedSubject">
+<EmailLayout Subject="@EmailContent.OrderReceivedSubjectOf(Model.IsStore)" Preheader="@EmailContent.OrderReceivedPreheaderOf(Model.IsStore)" Title="@EmailContent.OrderReceivedSubjectOf(Model.IsStore)">
     <EmailGreeting Name="@Model.Name" />
-    <EmailRow Bottom="20">@EmailContent.OrderReceivedIntro(Model.Appointment is not null)</EmailRow>
+    <EmailRow Bottom="20">@(Model.IsStore ? EmailContent.OrderReceivedStoreIntro : EmailContent.OrderReceivedIntro(Model.Appointment is not null))</EmailRow>
     <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
     <EmailDetail Label="Servicio" Value="@Model.Service" />
     @if (Model.Appointment is not null)
     {
         <EmailDetail Label="Cita" Value="@Model.Appointment" />
     }
-    <EmailDetail Label="Dirección" Value="@Model.Address" />
+    @if (Model.IsStore)
+    {
+        <EmailDetail Label="Para recoger" Value="@Model.PickupAt" Strong="true" />
+        <EmailDetail Label="Punto" Value="@Model.PickupPoint" />
+        <EmailDetail Label="Pago" Value="@Model.Payment" />
+    }
+    else
+    {
+        <EmailDetail Label="Dirección" Value="@Model.Address" />
+    }
     @if (Model.Total is not null)
     {
-        <EmailDetail Label="@(Model.IsEquipment ? "Total de tu compra" : "Pagas al recibir la visita")" Value="@Model.Total" Strong="true" />
+        <EmailDetail Label="@(Model.IsEquipment || Model.IsStore ? "Total de tu compra" : "Pagas al recibir la visita")" Value="@Model.Total" Strong="true" />
     }
     <EmailRow Bottom="12"> </EmailRow>
     <EmailButton Url="@Model.OrderLink" Label="@EmailContent.OrderReceivedButton" />
-    <EmailRow Bottom="32" Muted="true">@EmailContent.OrderReceivedCancelNote(Model.Appointment is not null)</EmailRow>
+    <EmailRow Bottom="32" Muted="true">@(Model.IsStore ? EmailContent.OrderReceivedStoreCancelNote(Model.Payment == "Transferencia") : EmailContent.OrderReceivedCancelNote(Model.Appointment is not null))</EmailRow>
 </EmailLayout>
 
 @code {

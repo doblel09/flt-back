@@ -607,6 +607,12 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<DateTime?>("PickupAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PickupPointId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -650,8 +656,12 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique();
 
+                    b.HasIndex("PickupPointId");
+
                     b.HasIndex("TrackingCode")
                         .IsUnique();
+
+                    b.HasIndex("Type", "Status", "PickupAtUtc");
 
                     b.ToTable("Orders", "public");
                 });
@@ -888,6 +898,8 @@ namespace Flt.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OrderId");
+
                     b.HasIndex("PickupPointId", "StartUtc");
 
                     b.ToTable("PickupBookings", "public");
@@ -1063,6 +1075,14 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("Flt.Domain.Orders.Order", b =>
+                {
+                    b.HasOne("Flt.Domain.Pickup.PickupPoint", null)
+                        .WithMany()
+                        .HasForeignKey("PickupPointId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Flt.Domain.Orders.OrderLine", b =>
                 {
                     b.HasOne("Flt.Domain.Catalog.Product", null)
@@ -1074,6 +1094,11 @@ namespace Flt.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Flt.Domain.Pickup.PickupBooking", b =>
                 {
+                    b.HasOne("Flt.Domain.Orders.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Flt.Domain.Pickup.PickupPoint", null)
                         .WithMany()
                         .HasForeignKey("PickupPointId")

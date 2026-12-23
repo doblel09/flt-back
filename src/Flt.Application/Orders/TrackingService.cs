@@ -1,6 +1,7 @@
 using System.Net;
 using Flt.Application.Common;
 using Flt.Application.Emails;
+using Flt.Application.Pickup;
 using Flt.Application.Settings;
 using Flt.Domain.Agenda;
 using Flt.Domain.Orders;
@@ -8,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Flt.Application.Orders;
 
-public sealed class TrackingService(IOrderStore orders, ISettingsStore settings, IClock clock, ILogger<TrackingService> logger) : ITrackingService
+public sealed class TrackingService(IOrderStore orders, ISettingsStore settings, IPickupStore pickupStore, IClock clock, ILogger<TrackingService> logger) : ITrackingService
 {
     public async Task<TrackingDto> GetAsync(string trackingCode, CancellationToken cancellationToken)
     {
@@ -46,6 +47,7 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
     public async Task<TrackingDto> CancelAppointmentAsync(string trackingCode, CancellationToken cancellationToken)
     {
         var order = await FindAsync(trackingCode, true, cancellationToken);
+        if (order.IsStore) return await CancelStoreOrderAsync(order, cancellationToken);
         var appointment = await orders.FindAppointmentForUpdateAsync(order.Id, cancellationToken);
         var now = clock.UtcNow.UtcDateTime;
         if (appointment is null || appointment.Status is not (AppointmentStatus.Pending or AppointmentStatus.Approved))
@@ -61,6 +63,21 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
         order.Cancel(clock.UtcNow.UtcDateTime);
         await orders.SaveRestoringStockAsync(order, cancellationToken); // EQU-05
         return await ToDtoAsync(order, appointment, cancellationToken);
+    }
+
+    /// <summary>025: el cliente cancela su orden de tienda hasta 6 horas antes de la hora de recogida; después, WhatsApp.</summary>
+    private async Task<TrackingDto> CancelStoreOrderAsync(Order order, CancellationToken cancellationToken)
+    {
+        var now = clock.UtcNow.UtcDateTime;
+        if (order.Status != OrderStatus.Pending)
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta orden ya no se puede cancelar desde aquí. Escríbenos por WhatsApp.", new { whatsApp = await WhatsAppAsync(cancellationToken) });
+        if (!StoreOrderRules.CanBeCancelledByCustomer(order.Status, order.PickupAtUtc, now))
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.TooLateToCancel,
+                "Ya no puedes cancelar desde aquí: faltan menos de 6 horas para la recogida. Escríbenos por WhatsApp.", new { whatsApp = await WhatsAppAsync(cancellationToken) });
+
+        order.Cancel(now);
+        await orders.SaveCancelledStoreOrderAsync(order, cancellationToken); // la existencia vuelve y la hora de recogida queda libre
+        return await ToDtoAsync(order, null, cancellationToken);
     }
 
     private async Task<Order> FindAsync(string trackingCode, bool forUpdate, CancellationToken cancellationToken)
@@ -98,14 +115,32 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
         }
 
         // El WhatsApp solo se ofrece cuando ya no se puede cancelar desde la pantalla.
-        var whatsApp = visit is not null && !canCancel ? await WhatsAppAsync(cancellationToken) : null;
-        var lines = order.IsEquipment
+        TrackingPickupDto? pickup = null;
+        TransferAccountsDto? transfer = null;
+        if (order.IsStore)
+        {
+            canCancel = StoreOrderRules.CanBeCancelledByCustomer(order.Status, order.PickupAtUtc, now);
+            if (order is { PickupPointId: { } pointId, PickupAtUtc: { } pickupAt })
+            {
+                var point = await pickupStore.FindPointAsync(pointId, cancellationToken);
+                var (day, minute) = LocalTime.FromUtc(pickupAt);
+                pickup = new TrackingPickupDto(point?.Name ?? "", point?.Address ?? "", $"{day:yyyy-MM-dd}", Clock(minute), Clock(minute + 60));
+            }
+
+            // Mientras la orden espera, quien paga por transferencia necesita ver a dónde.
+            if (order is { PaymentMethod: PaymentMethod.Transfer, Status: OrderStatus.Pending })
+                transfer = new TransferAccountsDto((await settings.ListBankAccountsAsync(cancellationToken)).Where(a => a.IsActive).Select(a => new TransferAccountDto(a.Bank, a.Holder, a.Number)).ToList());
+        }
+
+        // El WhatsApp solo se ofrece cuando ya no se puede cancelar desde la pantalla.
+        var whatsApp = (visit is not null || (order.IsStore && order.Status == OrderStatus.Pending)) && !canCancel ? await WhatsAppAsync(cancellationToken) : null;
+        var lines = order.IsEquipment || order.IsStore
             ? (await orders.ListLinesAsync(order.Id, cancellationToken)).Select(l => new OrderLineDto(l.ProductName, l.Quantity, l.UnitPrice, l.Subtotal)).ToList()
             : [];
         return new TrackingDto(
             RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.ServiceOf(order), repair?.BrandName ?? "",
             order.Address, order.City, order.Total, order.PaymentMethod.ToString(), DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc), visit, canCancel, whatsApp,
-            order.Type.ToString(), lines, order.DistanceKm, order.DistanceFee);
+            order.Type.ToString(), lines, order.DistanceKm, order.DistanceFee, pickup, transfer);
     }
 
     private async Task<string?> WhatsAppAsync(CancellationToken cancellationToken)

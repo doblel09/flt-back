@@ -1,3 +1,4 @@
+using Flt.Application.Catalog;
 using Flt.Domain.Agenda;
 using Flt.Domain.Catalog;
 using Flt.Domain.Orders;
@@ -25,7 +26,8 @@ public interface IOrderStore
 
     Task<Appointment?> FindAppointmentForUpdateAsync(Guid orderId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<OrderListRow>> ListOrdersAsync(OrderStatus? status, CancellationToken cancellationToken);
+    /// <summary>Las órdenes, opcionalmente de un estado y solo de los tipos dados (el panel muestra a cada rol los tipos de su área).</summary>
+    Task<IReadOnlyList<OrderListRow>> ListOrdersAsync(OrderStatus? status, IReadOnlyCollection<OrderType> types, CancellationToken cancellationToken);
 
     void AddNote(OrderNote note);
 
@@ -83,6 +85,15 @@ public interface IOrderStore
     /// </summary>
     Task SaveRestoringStockAsync(Order order, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// 025: guarda la cancelación de una orden de tienda y, en una sola transacción, devuelve su existencia (una sola vez) y libera su recogida.
+    /// Devuelve true solo a quien devolvió la existencia: así, si dos cancelaciones coinciden, solo una avisa al cliente.
+    /// </summary>
+    Task<bool> SaveCancelledStoreOrderAsync(Order order, CancellationToken cancellationToken);
+
+    /// <summary>TIE-07: las órdenes de tienda pendientes cuya hora de recogida es esa o anterior, con seguimiento de cambios.</summary>
+    Task<IReadOnlyList<Order>> ListPendingStoreOrdersPickedUpBeforeForUpdateAsync(DateTime pickupAtOrBeforeUtc, CancellationToken cancellationToken);
+
     Task SaveAsync(CancellationToken cancellationToken);
 }
 
@@ -90,35 +101,41 @@ public sealed record OrderListRow(Order Order, Customer Customer, Appointment? A
 
 public interface IOrderManagementService
 {
-    Task<IReadOnlyList<OrderListItemDto>> ListAsync(string? status, CancellationToken cancellationToken);
+    Task<IReadOnlyList<OrderListItemDto>> ListAsync(string? status, ProductAccess access, CancellationToken cancellationToken);
 
-    Task<OrderDetailDto> GetAsync(Guid id, CancellationToken cancellationToken);
+    Task<OrderDetailDto> GetAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>CIT-07: aprueba la cita pendiente y avisa al cliente.</summary>
-    Task<OrderDetailDto> ApproveAsync(Guid id, CancellationToken cancellationToken);
+    Task<OrderDetailDto> ApproveAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>CIT-07: rechaza con motivo; la hora queda libre y el cliente recibe un correo.</summary>
-    Task<OrderDetailDto> RejectAsync(Guid id, RejectAppointmentRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> RejectAsync(Guid id, RejectAppointmentRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>CIT-07, CIT-08: propone otra hora, apartada 24 horas.</summary>
-    Task<OrderDetailDto> ProposeAsync(Guid id, ProposeAppointmentRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> ProposeAsync(Guid id, ProposeAppointmentRequest request, ProductAccess access, CancellationToken cancellationToken);
 
-    Task<OrderDetailDto> AddNoteAsync(Guid id, AddNoteRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> AddNoteAsync(Guid id, AddNoteRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>REP-04: la visita se hizo; con notas internas y sin pedir un precio de reparación.</summary>
-    Task<OrderDetailDto> EvaluateAsync(Guid id, EvaluateVisitRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> EvaluateAsync(Guid id, EvaluateVisitRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>REP-05: registra el pago recibido.</summary>
-    Task<OrderDetailDto> RegisterPaymentAsync(Guid id, RegisterPaymentRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> RegisterPaymentAsync(Guid id, RegisterPaymentRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>EQU-06: recibe el pago inicial de una compra aprobada y emite su factura con ese pago como el primero. Todo o nada.</summary>
-    Task<OrderDetailDto> RegisterInitialPaymentAsync(Guid id, RegisterInitialPaymentRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> RegisterInitialPaymentAsync(Guid id, RegisterInitialPaymentRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>EQU-06: pasa una compra de equipos a En camino (con el pago inicial) o a Instalada.</summary>
-    Task<OrderDetailDto> ChangeStatusAsync(Guid id, ChangeOrderStatusRequest request, CancellationToken cancellationToken);
+    Task<OrderDetailDto> ChangeStatusAsync(Guid id, ChangeOrderStatusRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>REP-05: cierra la orden si ya tiene su pago. EQU-07: una compra de equipos se cierra instalada y sin saldo.</summary>
-    Task<OrderDetailDto> CloseAsync(Guid id, CancellationToken cancellationToken);
+    Task<OrderDetailDto> CloseAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
+
+    /// <summary>025: cancela una orden de tienda pendiente: devuelve la existencia y libera la recogida. Vendedor o administrador.</summary>
+    Task<OrderDetailDto> CancelAsync(Guid id, CancelOrderRequest request, ProductAccess access, CancellationToken cancellationToken);
+
+    /// <summary>TIE-07: cambia el punto o la hora de recogida de una orden de tienda pendiente; el plazo de 48 horas corre desde la hora nueva.</summary>
+    Task<OrderDetailDto> ChangePickupAsync(Guid id, ChangePickupRequest request, ProductAccess access, CancellationToken cancellationToken);
 }
 
 public interface IRepairService
@@ -152,7 +169,9 @@ public static class OrderTexts
 
     public const string EquipmentService = "Compra de equipos con instalación";
 
-    public static string ServiceOf(Order order) => order.IsEquipment ? EquipmentService : RepairService;
+    public const string StoreService = "Compra de electrónicos";
+
+    public static string ServiceOf(Order order) => order.IsStore ? StoreService : order.IsEquipment ? EquipmentService : RepairService;
 
     /// <summary>«Miércoles 23, 11:00 a. m.», en hora de Santo Domingo.</summary>
     public static string AppointmentText(DateTime startUtc)

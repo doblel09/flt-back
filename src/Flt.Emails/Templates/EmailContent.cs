@@ -24,6 +24,18 @@ public static class EmailContent
     public const string OrderReceivedPreheader = "Tu solicitud de reparación llegó.";
     public const string OrderReceivedButton = "Ver mi orden";
 
+    public const string OrderReceivedStoreSubject = "Recibimos tu orden";
+    public const string OrderReceivedStorePreheader = "Tu orden de electrónicos llegó.";
+
+    public static string OrderReceivedSubjectOf(bool isStore) => isStore ? OrderReceivedStoreSubject : OrderReceivedSubject;
+
+    public static string OrderReceivedPreheaderOf(bool isStore) => isStore ? OrderReceivedStorePreheader : OrderReceivedPreheader;
+
+    public const string OrderReceivedStoreIntro = "Apartamos tus productos. Pasa por ellos en el punto y la hora que elegiste.";
+
+    public static string OrderReceivedStoreCancelNote(bool isTransfer)
+        => (isTransfer ? "Haz la transferencia a las cuentas que ves en tu orden. " : "") + "Puedes cancelar desde ese enlace hasta 6 horas antes de la hora de recogida. Si no la recoges, la liberamos 48 horas después.";
+
     public static string OrderReceivedIntro(bool hasAppointment)
         => hasAppointment ? "Tu cita está pendiente. Te escribiremos cuando la aprobemos."
             : "Tu solicitud está pendiente. Te escribiremos para coordinar la visita.";
@@ -49,7 +61,14 @@ public static class EmailContent
 
     public static string AppointmentUpdatedButton(string kind) => kind == "Proposed" ? "Responder" : "Ver mi orden";
 
-    public static string NewOrderSubject(string number) => $"Nueva solicitud {number}";
+    public static string NewOrderSubject(string number, bool isStore = false) => isStore ? $"Nueva orden {number}" : $"Nueva solicitud {number}";
+
+    public const string NewOrderStoreIntro = "Llegó una orden de electrónicos para recoger. La hora ya quedó apartada en el punto.";
+
+    public const string StoreOrderReleasedSubject = "Liberamos tu orden";
+    public const string StoreOrderReleasedPreheader = "No recogiste tu orden a tiempo y la liberamos.";
+    public const string StoreOrderReleasedIntro = "Tu orden se canceló porque no la recogiste dentro de las 48 horas siguientes a la hora elegida. Los productos volvieron a la tienda.";
+    public const string StoreOrderReleasedNote = "Si todavía los quieres, puedes hacer una orden nueva. Si ya pagaste, escríbenos para revisarlo.";
     public const string NewOrderPreheader = "Llegó una solicitud de reparación.";
     public const string NewOrderButton = "Abrir el panel";
 

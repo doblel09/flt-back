@@ -9,6 +9,7 @@ public enum EmailTemplate
     NewOrder,
     AppointmentUpdated,
     InvoiceIssued,
+    StoreOrderReleased,
 }
 
 public enum EmailStatus

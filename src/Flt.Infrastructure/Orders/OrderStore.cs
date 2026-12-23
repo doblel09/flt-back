@@ -2,6 +2,7 @@ using Flt.Application.Orders;
 using Flt.Domain.Agenda;
 using Flt.Domain.Catalog;
 using Flt.Domain.Orders;
+using Flt.Domain.Pickup;
 using Flt.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -48,9 +49,9 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
     public Task<Appointment?> FindAppointmentForUpdateAsync(Guid orderId, CancellationToken cancellationToken)
         => db.Appointments.FirstOrDefaultAsync(a => a.OrderId == orderId, cancellationToken);
 
-    public async Task<IReadOnlyList<OrderListRow>> ListOrdersAsync(OrderStatus? status, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OrderListRow>> ListOrdersAsync(OrderStatus? status, IReadOnlyCollection<OrderType> types, CancellationToken cancellationToken)
     {
-        var query = db.Orders.AsNoTracking().Where(o => status == null || o.Status == status);
+        var query = db.Orders.AsNoTracking().Where(o => (status == null || o.Status == status) && types.Contains(o.Type));
         var rows = await (from o in query
                           join c in db.Customers.AsNoTracking() on o.CustomerId equals c.Id
                           join a in db.Appointments.AsNoTracking() on o.Id equals a.OrderId into appointments
@@ -123,6 +124,14 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
             return;
         }
 
+        await SaveCancelledAsync(order, cancellationToken);
+    }
+
+    public async Task<bool> SaveCancelledStoreOrderAsync(Order order, CancellationToken cancellationToken)
+        => await SaveCancelledAsync(order, cancellationToken);
+
+    private async Task<bool> SaveCancelledAsync(Order order, CancellationToken cancellationToken)
+    {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var orderId = order.Id;
         // La marca se pone primero y con condición: quien la pone es el único que devuelve la existencia.
@@ -139,9 +148,21 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
             }
         }
 
+        // 025: la hora de recogida vuelve a quedar libre en el mismo momento en que la orden se cancela.
+        if (order.IsStore)
+        {
+            await db.PickupBookings.Where(b => b.OrderId == orderId && b.Status != PickupBookingStatus.Released)
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, PickupBookingStatus.Released).SetProperty(b => b.HeldUntilUtc, (DateTime?)null), cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        return marked == 1;
     }
+
+    public async Task<IReadOnlyList<Order>> ListPendingStoreOrdersPickedUpBeforeForUpdateAsync(DateTime pickupAtOrBeforeUtc, CancellationToken cancellationToken)
+        => await db.Orders.Where(o => o.Type == OrderType.Store && o.Status == OrderStatus.Pending && o.PickupAtUtc != null && o.PickupAtUtc <= pickupAtOrBeforeUtc)
+            .ToListAsync(cancellationToken);
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }
