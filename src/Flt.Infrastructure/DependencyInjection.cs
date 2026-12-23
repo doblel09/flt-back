@@ -1,3 +1,7 @@
+using Flt.Application.Audit;
+using Flt.Application.RateLimiting;
+using Flt.Infrastructure.Audit;
+using Flt.Infrastructure.RateLimiting;
 using Flt.Application.Auth;
 using Flt.Application.Common;
 using Flt.Application.Emails;
@@ -61,6 +65,16 @@ public static class DependencyInjection
         services.AddScoped<ISessionStore, SessionStore>();
         services.AddScoped<ISessionValidator, SessionValidator>();
         services.AddScoped<SessionCleaner>();
+
+        // Límites de uso (006): salen de la configuración y se validan al arrancar.
+        services.AddSingleton<IValidateOptions<RateLimitOptions>, RateLimitOptionsValidator>();
+        services.AddOptions<RateLimitOptions>()
+            .Bind(configuration.GetSection(RateLimitOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<RateLimitOptions>>().Value);
+
+        // Historial de cambios (006).
+        services.AddScoped<IAuditStore, AuditStore>();
 
         // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
         services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();

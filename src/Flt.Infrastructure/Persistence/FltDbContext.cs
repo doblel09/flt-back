@@ -11,6 +11,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public const string Schema = "public";
 
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -37,6 +38,22 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             // Lo que busca el despachador (pendientes ya vencidos) y la página de fallidos.
             e.HasIndex(x => new { x.Status, x.NextAttemptAt });
             e.HasIndex(x => new { x.Status, x.LastAttemptAt });
+        });
+
+        modelBuilder.Entity<AuditEntry>(e =>
+        {
+            e.ToTable("AuditEntries");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.EntityType).HasMaxLength(64).IsRequired();
+            e.Property(x => x.EntityId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Action).HasMaxLength(64).IsRequired();
+            e.Property(x => x.OldValue).HasMaxLength(AuditEntry.MaxValueLength);
+            e.Property(x => x.NewValue).HasMaxLength(AuditEntry.MaxValueLength);
+            // Sin llave foránea: el usuario vive en otro schema y otro contexto (Identity).
+            e.Property(x => x.CreatedAt).HasConversion(UtcDate.ToDb, UtcDate.FromDb);
+            // El historial de una entidad, y el de un usuario.
+            e.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
     }
 }

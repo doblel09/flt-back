@@ -89,7 +89,7 @@ public class PostgresMigrationsTests : IAsyncLifetime
         Assert.Contains("UserRoles", identityTables);
         Assert.Contains("Sessions", identityTables);
         // En `public` no cae ninguna tabla de Identity: solo el historial y las tablas del negocio.
-        Assert.Equal(["OutgoingEmails", "__EFMigrationsHistory"],
+        Assert.Equal(["AuditEntries", "OutgoingEmails", "__EFMigrationsHistory"],
             await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"));
     }
 }

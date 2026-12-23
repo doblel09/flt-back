@@ -1,6 +1,8 @@
 using Flt.Api.Auth;
 using Flt.Api.Authorization;
 using Flt.Api.Emails;
+using Flt.Api.Errors;
+using Flt.Api.RateLimiting;
 using Flt.Application;
 using Flt.Infrastructure;
 using Flt.Infrastructure.Identity;
@@ -16,6 +18,10 @@ builder.Services.AddFltApplication();
 builder.Services.AddFltInfrastructure(builder.Configuration);
 builder.Services.AddFltAuthentication(builder.Configuration);
 builder.Services.AddFltAuthorization();
+builder.Services.AddFltErrorHandling();
+builder.Services.AddFltRateLimiting();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Flt.Application.Audit.ICurrentUser, Flt.Api.Errors.HttpCurrentUser>();
 
 // Envío de correos en segundo plano. Las pruebas lo apagan con Emails:Dispatch:Enabled y llaman al despachador a mano.
 if (builder.Configuration.GetValue("Emails:Dispatch:Enabled", true))
@@ -46,8 +52,10 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<InitialUsersSeeder>().SeedAsync();
 }
 
+app.UseFltErrorHandling();
 app.UseCors();
 app.UseAuthentication();
+app.UseRateLimiter(); // después de saber quién es: el límite general cuenta por cuenta
 app.UseAuthorization();
 app.MapControllers();
 

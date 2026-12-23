@@ -1,3 +1,5 @@
+using Flt.Api.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Flt.Application.Common;
 using Flt.Application.Passwords;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +15,7 @@ public sealed class PasswordController(IPasswordService passwords) : ControllerB
 {
     /// <summary>Responde igual exista o no la cuenta, para no revelar qué correos la tienen.</summary>
     [HttpPost("link")]
+    [EnableRateLimiting(RateLimitPolicies.PasswordLink)]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> RequestLink([FromBody] RequestPasswordLinkRequest? request, CancellationToken cancellationToken)
     {
@@ -21,6 +24,7 @@ public sealed class PasswordController(IPasswordService passwords) : ControllerB
     }
 
     [HttpPut]
+    [EnableRateLimiting(RateLimitPolicies.AuthAttempts)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> SetPassword([FromBody] SetPasswordRequest? request, CancellationToken cancellationToken)
     {
