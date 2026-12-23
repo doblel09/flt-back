@@ -19,6 +19,7 @@ public static class ErrorCodes
     public const string InvalidRequest = "SOLICITUD_INVALIDA";
     public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
     public const string InternalError = "ERROR_INTERNO";
+    public const string InvalidLocation = "UBICACION_INVALIDA";
     public const string OverlappingBlocks = "BLOQUES_CRUZADOS";
     public const string InvalidEndTime = "HORA_FINAL_INVALIDA";
     public const string InvalidBlock = "BLOQUE_INVALIDO";
