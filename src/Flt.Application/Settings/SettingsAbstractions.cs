@@ -54,6 +54,8 @@ public interface IBrandService
 
 public interface IBusinessService
 {
+    Task<PublicBusinessDto> GetPublicAsync(CancellationToken cancellationToken);
+
     Task<BusinessProfileDto> GetProfileAsync(CancellationToken cancellationToken);
 
     Task<BusinessProfileDto> UpdateProfileAsync(UpdateBusinessProfileRequest request, CancellationToken cancellationToken);
