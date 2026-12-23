@@ -1,5 +1,6 @@
 using System.Net;
 using Flt.Application.Audit;
+using Flt.Application.Catalog;
 using Flt.Application.Common;
 using Flt.Application.Emails;
 using Flt.Application.Orders;
@@ -22,15 +23,16 @@ public sealed class InvoiceService(
 
     /// <summary>Lo ya revisado y calculado por el servidor.</summary>
     private sealed record Computed(
-        Guid? CustomerId, string? Name, string? Email, string? Phone, IReadOnlyList<(string Description, int Quantity, decimal UnitPrice)> Lines,
+        Guid? CustomerId, string? Name, string? Email, string? Phone, IReadOnlyList<(string Description, int Quantity, decimal UnitPrice, Guid? ProductId)> Lines,
         decimal Subtotal, decimal TravelFee, decimal Discount, decimal EvaluationDiscount, bool IncludeWarranty, Warranty Warranty);
 
     // ---- Listado ----
 
-    public async Task<InvoiceListDto> ListAsync(string? status, string? search, CancellationToken cancellationToken)
+    public async Task<InvoiceListDto> ListAsync(string? status, string? search, ProductAccess access, CancellationToken cancellationToken)
     {
         var filter = ParseFilter(status);
-        var all = await invoices.ListAsync(cancellationToken);
+        // Solo los tipos que el rol puede ver, también en el resumen.
+        var all = (await invoices.ListAsync(cancellationToken)).Where(i => access.Can(InvoiceProductRules.AreaOf(i.Type))).ToList();
 
         var term = search?.Trim().ToLowerInvariant();
         var rows = all
@@ -71,20 +73,29 @@ public sealed class InvoiceService(
         return new InvoiceSummaryDto($"{today.Year:0000}-{today.Month:00}", billed, collected, billed - collected);
     }
 
-    public async Task<InvoiceDto> GetAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> GetAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         return await ToDtoAsync(invoice, cancellationToken);
+    }
+
+    /// <summary>Permisos por tipo: el técnico factura reparaciones y equipos nuevos; el vendedor, electrónicos; el administrador, todo.</summary>
+    private static void Require(ProductAccess access, InvoiceType type)
+    {
+        if (!access.Can(InvoiceProductRules.AreaOf(type)))
+            throw new ApiException(HttpStatusCode.Forbidden, ErrorCodes.AccessDenied, "No tienes permiso para las facturas de ese tipo.");
     }
 
     // ---- Borrador ----
 
-    public async Task<InvoiceDto> CreateAsync(CreateInvoiceRequest request, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> CreateAsync(CreateInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken)
     {
         Order? order = null;
         InvoiceType type;
         if (request.OrderId is { } orderId)
         {
+            Require(access, InvoiceType.Repair);
             order = await orders.FindOrderAsync(orderId, cancellationToken) ?? throw new ApiException(HttpStatusCode.NotFound, ErrorCodes.OrderNotFound, "No encontramos esa orden.");
             // Una orden es de reparación: otro tipo no se mezcla (FAC-01).
             if (!string.IsNullOrWhiteSpace(request.Type) && !(TryParseType(request.Type, out var asked) && asked == InvoiceType.Repair)) throw Invalid("type");
@@ -93,6 +104,7 @@ public sealed class InvoiceService(
         else if (!TryParseType(request.Type, out type))
             throw Invalid("type");
 
+        Require(access, type);
         var id = Guid.NewGuid();
         var input = new Input(request.CustomerName, request.CustomerEmail, request.CustomerPhone, request.Lines ?? [], request.Discount, request.TravelFee, request.IncludeWarranty);
         var computed = await ComputeAsync(type, order, id, input, forIssue: false, cancellationToken);
@@ -106,9 +118,21 @@ public sealed class InvoiceService(
         return await ToDtoAsync(invoice, cancellationToken);
     }
 
-    public async Task<InvoiceDto> UpdateAsync(Guid id, UpdateInvoiceRequest request, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> AddProductAsync(Guid id, AddProductToInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken)
+    {
+        var invoice = await invoices.FindAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
+        if (invoice.Status != InvoiceStatus.Draft) throw NotEditable();
+
+        var lines = (await invoices.ListLinesAsync(id, cancellationToken)).Select(l => new InvoiceLineRequest(l.Description, l.Quantity, l.UnitPrice, l.ProductId)).ToList();
+        lines.Add(new InvoiceLineRequest(null, request.Quantity, null, request.ProductId ?? Guid.Empty));
+        return await UpdateAsync(id, new UpdateInvoiceRequest(invoice.CustomerName, invoice.CustomerEmail, invoice.CustomerPhone, lines, invoice.Discount, invoice.TravelFee, invoice.IncludeWarranty), access, cancellationToken);
+    }
+
+    public async Task<InvoiceDto> UpdateAsync(Guid id, UpdateInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         if (invoice.Status != InvoiceStatus.Draft) throw NotEditable();
 
         var order = invoice.OrderId is { } orderId ? await orders.FindOrderAsync(orderId, cancellationToken) : null;
@@ -124,13 +148,15 @@ public sealed class InvoiceService(
 
     // ---- Emitir ----
 
-    public async Task<InvoiceDto> IssueAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> IssueAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         if (invoice.Status != InvoiceStatus.Draft) throw NotEditable();
 
         var order = invoice.OrderId is { } orderId ? await orders.FindOrderAsync(orderId, cancellationToken) : null;
-        var lines = (await invoices.ListLinesAsync(id, cancellationToken)).Select(l => new InvoiceLineRequest(l.Description, l.Quantity, l.UnitPrice)).ToList();
+        var stored = await invoices.ListLinesAsync(id, cancellationToken);
+        var lines = stored.Select(l => new InvoiceLineRequest(l.Description, l.Quantity, l.UnitPrice, l.ProductId)).ToList();
         var input = new Input(invoice.CustomerName, invoice.CustomerEmail, invoice.CustomerPhone, lines, invoice.Discount, invoice.TravelFee, invoice.IncludeWarranty);
         // Se vuelve a calcular todo: el descuento de la evaluación y la garantía se congelan con lo que hay en este momento.
         var computed = await ComputeAsync(invoice.Type, order, id, input, forIssue: true, cancellationToken);
@@ -141,13 +167,47 @@ public sealed class InvoiceService(
         var today = LocalTime.FromUtc(now).Day;
         var warrantyText = computed.IncludeWarranty ? computed.Warranty.BuildText(today) : Warranty.NoWarrantyText;
 
+        // FAC-08: una factura en blanco baja la existencia de sus productos al emitirse; la que viene de una orden no (la orden ya lo hizo).
+        var deductions = invoice.OrderId is null ? StockChanges(stored, -1) : [];
+        var names = stored.Where(l => l.ProductId is not null).GroupBy(l => l.ProductId!.Value).ToDictionary(g => g.Key, g => g.First().Description);
+        if (deductions.Count > 0)
+        {
+            // Aviso temprano para no gastar un número; el descuento atómico de abajo es el que manda.
+            var current = (await invoices.ListProductsAsync(deductions.Select(d => d.ProductId).ToList(), cancellationToken)).ToDictionary(p => p.Id);
+            var missing = deductions.FirstOrDefault(d => !current.TryGetValue(d.ProductId, out var p) || p.Stock + d.Delta < 0);
+            if (missing is not null) throw InsufficientStock(names[missing.ProductId]);
+        }
+
         Apply(invoice, computed with { CustomerId = customerId });
         var number = await invoices.NextNumberAsync(cancellationToken);
         invoice.Issue(number, customerId, new BusinessSnapshot(profile.Name, profile.Email, profile.Phone, profile.InvoiceAddress), computed.Warranty.Title, warrantyText, now);
+        if (deductions.Count > 0) invoice.MarkInventoryDeducted();
         audit.Record(Entity, id.ToString(), "Issued", null, InvoiceMath.FormatNumber(number));
-        await SaveAsync(cancellationToken);
+        await SaveWithStockAsync(deductions, names, cancellationToken);
         return await ToDtoAsync(invoice, cancellationToken);
     }
+
+    /// <summary>Las líneas del catálogo juntas por producto; <paramref name="sign"/> -1 baja la existencia y +1 la devuelve.</summary>
+    private static List<StockChange> StockChanges(IReadOnlyList<InvoiceLine> lines, int sign)
+        => lines.Where(l => l.ProductId is not null).GroupBy(l => l.ProductId!.Value).Select(g => new StockChange(g.Key, sign * g.Sum(l => l.Quantity))).ToList();
+
+    private async Task SaveWithStockAsync(IReadOnlyList<StockChange> changes, IReadOnlyDictionary<Guid, string> names, CancellationToken cancellationToken)
+    {
+        Guid? lacking;
+        try
+        {
+            lacking = await invoices.SaveWithStockAsync(changes, cancellationToken);
+        }
+        catch (InvoiceConflictException)
+        {
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "La factura cambió mientras la editabas. Ábrela de nuevo.");
+        }
+
+        if (lacking is { } id) throw InsufficientStock(names.GetValueOrDefault(id, "un producto"));
+    }
+
+    private static ApiException InsufficientStock(string name)
+        => new(HttpStatusCode.Conflict, ErrorCodes.InsufficientStock, $"No hay existencia suficiente de {name}. Quita la línea o baja la cantidad.");
 
     private async Task<Guid> FindOrCreateCustomerAsync(Computed computed, CancellationToken cancellationToken)
     {
@@ -160,9 +220,10 @@ public sealed class InvoiceService(
 
     // ---- Pagos ----
 
-    public async Task<InvoiceDto> RegisterPaymentAsync(Guid id, RegisterInvoicePaymentRequest request, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> RegisterPaymentAsync(Guid id, RegisterInvoicePaymentRequest request, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         if (invoice.Status is not (InvoiceStatus.Issued or InvoiceStatus.PartiallyPaid or InvoiceStatus.Paid))
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState,
                 invoice.Status == InvoiceStatus.Draft ? "Emite la factura antes de registrar pagos." : "Una factura anulada no recibe pagos.");
@@ -188,26 +249,30 @@ public sealed class InvoiceService(
 
     // ---- Anular ----
 
-    public async Task<InvoiceDto> VoidAsync(Guid id, VoidInvoiceRequest request, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> VoidAsync(Guid id, VoidInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         var reason = request.Reason?.Trim();
         if (string.IsNullOrEmpty(reason) || reason.Length > Invoice.MaxReasonLength)
             throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.ReasonRequired, $"Escribe el motivo de la anulación, de hasta {Invoice.MaxReasonLength} letras.", new { fields = new[] { "reason" } });
         if (invoice.Status == InvoiceStatus.Voided)
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta factura ya está anulada.");
 
+        // FAC-08: si esta factura descontó existencia, la devuelve. Anular solo se puede una vez, así que se devuelve una sola vez.
+        var returns = invoice.InventoryDeducted ? StockChanges(await invoices.ListLinesAsync(id, cancellationToken), +1) : [];
         invoice.Void(reason, clock.UtcNow.UtcDateTime);
         audit.Record(Entity, id.ToString(), "Voided", null, reason);
-        await SaveAsync(cancellationToken);
+        await SaveWithStockAsync(returns, new Dictionary<Guid, string>(), cancellationToken);
         return await ToDtoAsync(invoice, cancellationToken);
     }
 
     // ---- Enviar y PDF ----
 
-    public async Task<InvoiceDto> SendAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<InvoiceDto> SendAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         EnsureIssued(invoice, "Emite la factura antes de enviarla.", "Una factura anulada no se envía.");
         if (string.IsNullOrWhiteSpace(invoice.CustomerEmail))
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "La factura no tiene correo del cliente.");
@@ -217,9 +282,10 @@ public sealed class InvoiceService(
         return await ToDtoAsync(invoice, cancellationToken);
     }
 
-    public async Task<InvoiceFile> GetPdfAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<InvoiceFile> GetPdfAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
     {
         var invoice = await invoices.FindAsync(id, cancellationToken) ?? throw NotFound();
+        Require(access, invoice.Type);
         EnsureIssued(invoice, "Emite la factura para descargar su PDF.", null);
         var document = await documents.BuildAsync(id, cancellationToken);
         return new InvoiceFile(document.Pdf, document.FileName);
@@ -249,10 +315,29 @@ public sealed class InvoiceService(
         if (phoneText is not null) phone = RepairRequestRules.NormalizePhone(phoneText);
         if (phoneText is null ? forIssue : phone is null) invalid.Add("customerPhone");
 
-        // Líneas: en blanco, sin inventario (FAC-02).
+        // Líneas (FAC-02): en blanco, o de un producto del catálogo que sea del tipo de la factura. El servidor toma el nombre y el precio
+        // del producto; al emitir se conservan los de la línea (quedan congelados) y solo se revisa que el producto siga valiendo.
         var lines = input.Lines;
-        if (lines.Count > InvoiceLine.MaxLines || lines.Any(l => !InvoiceLine.IsValid(l.Description, l.Quantity, l.UnitPrice)) || (forIssue && lines.Count == 0))
-            invalid.Add("lines");
+        var productIds = lines.Where(l => l.ProductId is not null).Select(l => l.ProductId!.Value).Distinct().ToList();
+        var products = productIds.Count == 0 ? [] : (await invoices.ListProductsAsync(productIds, cancellationToken)).ToDictionary(p => p.Id);
+        var parsed = new List<(string Description, int Quantity, decimal UnitPrice, Guid? ProductId)>();
+        var badLine = lines.Count > InvoiceLine.MaxLines || (forIssue && lines.Count == 0);
+        foreach (var line in lines)
+        {
+            if (line.ProductId is { } productId)
+            {
+                if (line.Quantity is not (>= 1 and <= InvoiceLine.MaxQuantity) || !products.TryGetValue(productId, out var product) || !InvoiceProductRules.Accepts(type, product))
+                    badLine = true;
+                else if (forIssue && InvoiceLine.IsValid(line.Description, line.Quantity, line.UnitPrice))
+                    parsed.Add((line.Description!.Trim(), line.Quantity.Value, line.UnitPrice!.Value, productId));
+                else
+                    parsed.Add((product.Name, line.Quantity.Value, product.Price, productId));
+            }
+            else if (!InvoiceLine.IsValid(line.Description, line.Quantity, line.UnitPrice)) badLine = true;
+            else parsed.Add((line.Description!.Trim(), line.Quantity!.Value, line.UnitPrice!.Value, null));
+        }
+
+        if (badLine) invalid.Add("lines");
 
         var discount = input.Discount ?? 0m;
         var travelFee = input.TravelFee ?? 0m;
@@ -264,8 +349,8 @@ public sealed class InvoiceService(
         var include = input.IncludeWarranty ?? warranty.IsConfigured;
         if (include && !warranty.IsConfigured) invalid.Add("includeWarranty");
 
-        var parsed = invalid.Contains("lines") ? [] : lines.Select(l => (l.Description!.Trim(), l.Quantity!.Value, l.UnitPrice!.Value)).ToList();
-        var subtotal = InvoiceMath.Subtotal(parsed.Select(l => (l.Item2, l.Item3)));
+        if (badLine) parsed.Clear();
+        var subtotal = InvoiceMath.Subtotal(parsed.Select(l => (l.Quantity, l.UnitPrice)));
         var amount = InvoiceMath.Amount(subtotal, travelFee);
         if (!invalid.Contains("discount") && !invalid.Contains("lines") && !invalid.Contains("travelFee") && !InvoiceMath.DiscountIsAllowed(amount, discount))
             invalid.Add("discount");
@@ -305,14 +390,16 @@ public sealed class InvoiceService(
         => invoice.SaveDraft(c.CustomerId, c.Name, c.Email, c.Phone, c.Subtotal, c.TravelFee, c.Discount, c.EvaluationDiscount, c.IncludeWarranty);
 
     private static IEnumerable<InvoiceLine> NewLines(Guid invoiceId, Computed c)
-        => c.Lines.Select((l, i) => InvoiceLine.Create(invoiceId, i, l.Description, l.Quantity, l.UnitPrice));
+        => c.Lines.Select((l, i) => l.ProductId is { } productId
+            ? InvoiceLine.CreateFromProduct(invoiceId, i, productId, l.Description, l.Quantity, l.UnitPrice)
+            : InvoiceLine.Create(invoiceId, i, l.Description, l.Quantity, l.UnitPrice));
 
     // ---- Salida ----
 
     private async Task<InvoiceDto> ToDtoAsync(Invoice invoice, CancellationToken cancellationToken)
     {
         var lines = (await invoices.ListLinesAsync(invoice.Id, cancellationToken)).OrderBy(l => l.Position)
-            .Select(l => new InvoiceLineDto(l.Id, l.Description, l.Quantity, l.UnitPrice, l.Total)).ToList();
+            .Select(l => new InvoiceLineDto(l.Id, l.Description, l.Quantity, l.UnitPrice, l.Total, l.ProductId)).ToList();
         var payments = (await invoices.ListPaymentsAsync(invoice.Id, cancellationToken))
             .Select(p => new InvoicePaymentDto(p.Id, p.Amount, p.Method.ToString(), Utc(p.CreatedAtUtc))).ToList();
         var order = invoice.OrderId is { } orderId ? await orders.FindOrderAsync(orderId, cancellationToken) : null;

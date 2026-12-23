@@ -1,7 +1,12 @@
+using Flt.Application.Catalog;
+using Flt.Domain.Catalog;
 using Flt.Domain.Invoices;
 using Flt.Domain.Orders;
 
 namespace Flt.Application.Invoices;
+
+/// <summary>FAC-08: lo que cambia la existencia de un producto al emitir (negativo) o al anular (positivo).</summary>
+public sealed record StockChange(Guid ProductId, int Delta);
 
 /// <summary>Otra persona cambió la factura mientras se guardaba la tuya.</summary>
 public sealed class InvoiceConflictException(Exception inner) : Exception("La factura cambió mientras se guardaba.", inner);
@@ -34,8 +39,18 @@ public interface IInvoiceStore
     /// <summary>FAC-05: el siguiente número. No se repite aunque dos personas emitan a la vez.</summary>
     Task<int> NextNumberAsync(CancellationToken cancellationToken);
 
+    /// <summary>Los productos del catálogo que piden las líneas, sin seguimiento.</summary>
+    Task<IReadOnlyList<Product>> ListProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
     /// <exception cref="InvoiceConflictException">Otra petición cambió la misma factura antes.</exception>
     Task SaveAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// FAC-08: guarda y cambia la existencia en una sola transacción. Cada cambio es atómico (nunca deja existencia negativa,
+    /// aunque dos personas lo hagan a la vez). Si a un producto le falta existencia, no se guarda nada y devuelve su id.
+    /// </summary>
+    /// <exception cref="InvoiceConflictException">Otra petición cambió la misma factura antes.</exception>
+    Task<Guid?> SaveWithStockAsync(IReadOnlyList<StockChange> changes, CancellationToken cancellationToken);
 }
 
 public interface IWarrantyStore
@@ -49,28 +64,32 @@ public interface IWarrantyStore
 public interface IInvoiceService
 {
     /// <summary>El listado con su filtro (Draft, Issued, PartiallyPaid, Paid, Voided o Unpaid = por cobrar), su búsqueda y el resumen del mes.</summary>
-    Task<InvoiceListDto> ListAsync(string? status, string? search, CancellationToken cancellationToken);
+    Task<InvoiceListDto> ListAsync(string? status, string? search, ProductAccess access, CancellationToken cancellationToken);
 
-    Task<InvoiceDto> GetAsync(Guid id, CancellationToken cancellationToken);
+    Task<InvoiceDto> GetAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>FAC-01 a FAC-04: guarda el borrador, sin número.</summary>
-    Task<InvoiceDto> CreateAsync(CreateInvoiceRequest request, CancellationToken cancellationToken);
+    Task<InvoiceDto> CreateAsync(CreateInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken);
 
-    Task<InvoiceDto> UpdateAsync(Guid id, UpdateInvoiceRequest request, CancellationToken cancellationToken);
+    Task<InvoiceDto> UpdateAsync(Guid id, UpdateInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken);
+
+    /// <summary>FAC-02: agrega un producto del catálogo al borrador; el servidor toma su nombre y su precio.</summary>
+    Task<InvoiceDto> AddProductAsync(Guid id, AddProductToInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>FAC-05: exige cliente y una línea, asigna el número y congela datos, precios y garantía.</summary>
-    Task<InvoiceDto> IssueAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>Una factura en blanco con productos del catálogo baja su existencia aquí (FAC-08); sin existencia, 409 y no cambia nada.</summary>
+    Task<InvoiceDto> IssueAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>FAC-06.</summary>
-    Task<InvoiceDto> RegisterPaymentAsync(Guid id, RegisterInvoicePaymentRequest request, CancellationToken cancellationToken);
+    Task<InvoiceDto> RegisterPaymentAsync(Guid id, RegisterInvoicePaymentRequest request, ProductAccess access, CancellationToken cancellationToken);
 
-    /// <summary>FAC-07.</summary>
-    Task<InvoiceDto> VoidAsync(Guid id, VoidInvoiceRequest request, CancellationToken cancellationToken);
+    /// <summary>FAC-07. Si la factura había descontado existencia, la devuelve (una sola vez).</summary>
+    Task<InvoiceDto> VoidAsync(Guid id, VoidInvoiceRequest request, ProductAccess access, CancellationToken cancellationToken);
 
     /// <summary>FAC-09: el cliente recibe el PDF por correo.</summary>
-    Task<InvoiceDto> SendAsync(Guid id, CancellationToken cancellationToken);
+    Task<InvoiceDto> SendAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
 
-    Task<InvoiceFile> GetPdfAsync(Guid id, CancellationToken cancellationToken);
+    Task<InvoiceFile> GetPdfAsync(Guid id, ProductAccess access, CancellationToken cancellationToken);
 }
 
 public interface IWarrantyService

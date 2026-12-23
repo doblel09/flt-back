@@ -1,7 +1,13 @@
 namespace Flt.Application.Invoices;
 
-/// <summary>Una línea al crear o editar el borrador. El catálogo llega en 020: por ahora solo líneas en blanco.</summary>
-public sealed record InvoiceLineRequest(string? Description, int? Quantity, decimal? UnitPrice);
+/// <summary>
+/// Una línea al crear o editar el borrador. En blanco: descripción, cantidad y precio. Del catálogo (020): <c>ProductId</c> y cantidad;
+/// el servidor toma el nombre y el precio del producto y no acepta otros.
+/// </summary>
+public sealed record InvoiceLineRequest(string? Description, int? Quantity, decimal? UnitPrice, Guid? ProductId = null);
+
+/// <summary>FAC-02: agrega un producto del catálogo al final del borrador, con su nombre y precio actuales.</summary>
+public sealed record AddProductToInvoiceRequest(Guid? ProductId, int? Quantity);
 
 /// <summary>
 /// FAC-01: una factura en blanco o desde una orden. <c>Type</c> es Repair, NewEquipment o Electronics; con <c>OrderId</c> es siempre Repair.
@@ -22,7 +28,8 @@ public sealed record RegisterInvoicePaymentRequest(decimal? Amount, string? Meth
 /// <summary>FAC-07: el motivo es obligatorio.</summary>
 public sealed record VoidInvoiceRequest(string? Reason);
 
-public sealed record InvoiceLineDto(Guid Id, string Description, int Quantity, decimal UnitPrice, decimal Total);
+/// <summary><c>ProductId</c> vacío = línea en blanco (nunca toca el inventario).</summary>
+public sealed record InvoiceLineDto(Guid Id, string Description, int Quantity, decimal UnitPrice, decimal Total, Guid? ProductId = null);
 
 public sealed record InvoicePaymentDto(Guid Id, decimal Amount, string Method, DateTime CreatedAt);
 

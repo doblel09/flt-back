@@ -2,8 +2,8 @@ using Flt.Domain.Orders;
 
 namespace Flt.Domain.Catalog;
 
-/// <summary>Categorías del catálogo de intercomunicación (el diseño las lista así). Las de electrónicos llegan con el 023.</summary>
-public enum ProductCategory { VideoIntercom, AudioIntercom, AccessControl }
+/// <summary>Categorías del catálogo de intercomunicación (el diseño las lista así). Las de electrónicos llegan con el 023. <c>SparePart</c> (020) solo se factura en reparaciones: el catálogo público nunca la muestra.</summary>
+public enum ProductCategory { VideoIntercom, AudioIntercom, AccessControl, SparePart }
 
 /// <summary>Solo electrónicos (023): nuevo o usado.</summary>
 public enum ProductUsage { New, Used }
@@ -122,11 +122,12 @@ public sealed class Product
     {
         ProductCategory.VideoIntercom => "Videoporteros",
         ProductCategory.AudioIntercom => "Intercoms de audio",
+        ProductCategory.SparePart => "Repuestos",
         _ => "Control de acceso",
     };
 
     /// <summary>Se muestra en el catálogo si está activo y es de intercomunicación.</summary>
-    public bool IsPublicIntercom => IsActive && Area == Domain.Area.Intercom;
+    public bool IsPublicIntercom => IsActive && Area == Domain.Area.Intercom && Category != ProductCategory.SparePart;
 
     private static string? Clean(string? value)
     {

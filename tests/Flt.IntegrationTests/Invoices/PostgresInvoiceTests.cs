@@ -1,3 +1,4 @@
+using Flt.Application.Catalog;
 using Flt.Application.Invoices;
 using Flt.Domain.Invoices;
 using Flt.Infrastructure.Persistence;
@@ -43,14 +44,14 @@ public class PostgresInvoiceTests : IAsyncLifetime
         {
             using var scope = api.Services.CreateScope();
             var draft = await scope.ServiceProvider.GetRequiredService<IInvoiceService>().CreateAsync(new CreateInvoiceRequest(
-                nameof(InvoiceType.Electronics), null, "Marta Ruiz", $"marta{i}@correo.com", "8295550101", [new InvoiceLineRequest("Cable HDMI", 1, 500m)], 0m, 0m, false), CancellationToken.None);
+                nameof(InvoiceType.Electronics), null, "Marta Ruiz", $"marta{i}@correo.com", "8295550101", [new InvoiceLineRequest("Cable HDMI", 1, 500m)], 0m, 0m, false), new ProductAccess(true, true), CancellationToken.None);
             ids.Add(draft.Id);
         }
 
         var issued = await Task.WhenAll(ids.Select(async id =>
         {
             using var scope = api.Services.CreateScope();
-            return await scope.ServiceProvider.GetRequiredService<IInvoiceService>().IssueAsync(id, CancellationToken.None);
+            return await scope.ServiceProvider.GetRequiredService<IInvoiceService>().IssueAsync(id, new ProductAccess(true, true), CancellationToken.None);
         }));
 
         Assert.Equal(Enumerable.Range(1, 8).Select(n => n.ToString("0000")), issued.Select(i => i.Number).Order());

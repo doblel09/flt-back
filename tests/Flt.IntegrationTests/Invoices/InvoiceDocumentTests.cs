@@ -78,7 +78,7 @@ public class InvoiceDocumentTests : InvoiceTestBase
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("ESTADO_INVALIDO", await Code(response));
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.Client.GetAsync($"{Invoices}/{issued}/pdf")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Get, $"{Invoices}/{issued}/pdf", role: "Salesperson")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Get, $"{Invoices}/{issued}/pdf", role: "Technician")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Send(api, HttpMethod.Get, $"{Invoices}/{Guid.NewGuid()}/pdf")).StatusCode);
     }
 
@@ -133,6 +133,6 @@ public class InvoiceDocumentTests : InvoiceTestBase
         }
 
         Assert.Equal(0, await Emails(api));
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Post, $"{Invoices}/{draft}/send", role: "Salesperson")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Post, $"{Invoices}/{draft}/send", role: "Technician")).StatusCode);
     }
 }

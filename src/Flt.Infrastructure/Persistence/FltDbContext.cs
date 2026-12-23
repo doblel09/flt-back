@@ -241,7 +241,9 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Description).HasMaxLength(InvoiceLine.MaxDescriptionLength).IsRequired();
             e.Property(x => x.UnitPrice).HasPrecision(12, 2);
             e.Ignore(x => x.Total);
-            // ProductId queda sin relación hasta que exista el catálogo (020).
+            // Un producto nunca se borra (se desactiva), así que la línea puede apuntarle sin que estorbe.
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.ProductId);
             e.HasIndex(x => new { x.InvoiceId, x.Position });
         });
 

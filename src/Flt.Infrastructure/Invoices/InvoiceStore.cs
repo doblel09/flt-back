@@ -1,4 +1,5 @@
 using Flt.Application.Invoices;
+using Flt.Domain.Catalog;
 using Flt.Domain.Invoices;
 using Flt.Domain.Orders;
 using Flt.Infrastructure.Persistence;
@@ -51,6 +52,9 @@ public sealed class InvoiceStore(FltDbContext db) : IInvoiceStore
         return (await db.Invoices.MaxAsync(i => (int?)i.Number, cancellationToken) ?? 0) + 1;
     }
 
+    public async Task<IReadOnlyList<Product>> ListProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => ids.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
+
     public async Task SaveAsync(CancellationToken cancellationToken)
     {
         try
@@ -61,6 +65,30 @@ public sealed class InvoiceStore(FltDbContext db) : IInvoiceStore
         {
             throw new InvoiceConflictException(e);
         }
+    }
+
+    public async Task<Guid?> SaveWithStockAsync(IReadOnlyList<StockChange> changes, CancellationToken cancellationToken)
+    {
+        if (changes.Count == 0)
+        {
+            await SaveAsync(cancellationToken);
+            return null;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Siempre en el mismo orden: dos facturas con los mismos productos no se esperan una a la otra en círculo.
+        foreach (var change in changes.OrderBy(c => c.ProductId))
+        {
+            var delta = change.Delta;
+            // Un solo UPDATE condicionado: descuenta solo si alcanza, sin leer antes, así dos emisiones a la vez nunca dejan la existencia en negativo.
+            var rows = await db.Products.Where(p => p.Id == change.ProductId && p.Stock + delta >= 0)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + delta), cancellationToken);
+            if (rows == 0) return change.ProductId; // al salir sin confirmar, la transacción se deshace
+        }
+
+        await SaveAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return null;
     }
 }
 

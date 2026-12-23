@@ -56,6 +56,9 @@ public sealed class Invoice
     public string? BusinessPhone { get; private set; }
     public string? BusinessAddress { get; private set; }
 
+    /// <summary>FAC-08: esta factura ya bajó la existencia de sus productos del catálogo. Solo pasa al emitir una factura en blanco; una creada desde una orden no descuenta.</summary>
+    public bool InventoryDeducted { get; private set; }
+
     public string? VoidReason { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? IssuedAtUtc { get; private set; }
@@ -99,6 +102,13 @@ public sealed class Invoice
         Status = InvoiceMath.StatusFor(Total, PaidAmount);
     }
 
+    /// <summary>FAC-08: marca que la existencia ya bajó. Solo una vez, y solo en una factura emitida.</summary>
+    public void MarkInventoryDeducted()
+    {
+        if (InventoryDeducted) throw new InvalidOperationException("La existencia ya se descontó.");
+        InventoryDeducted = true;
+    }
+
     /// <summary>FAC-06: suma un pago y pasa a Pago parcial o Pagada. No puede pasar del saldo.</summary>
     public void ApplyPayment(decimal amount)
     {
@@ -120,7 +130,7 @@ public sealed class Invoice
     }
 }
 
-/// <summary>Una línea de la factura. El catálogo llega en 020: por ahora <see cref="ProductId"/> siempre está vacío (línea en blanco, sin inventario).</summary>
+/// <summary>Una línea de la factura: en blanco (<see cref="ProductId"/> vacío, nunca toca el inventario) o de un producto del catálogo (020), con su nombre y precio congelados.</summary>
 public sealed class InvoiceLine
 {
     public const int MaxDescriptionLength = 200;
@@ -137,7 +147,7 @@ public sealed class InvoiceLine
     public int Quantity { get; private set; }
     public decimal UnitPrice { get; private set; }
 
-    /// <summary>Sin relación hasta el requerimiento 020.</summary>
+    /// <summary>El producto del catálogo, si la línea viene de uno. Nunca se borra un producto: se desactiva.</summary>
     public Guid? ProductId { get; private set; }
 
     public decimal Total => Quantity * UnitPrice;
@@ -152,4 +162,12 @@ public sealed class InvoiceLine
 
     public static InvoiceLine Create(Guid invoiceId, int position, string description, int quantity, decimal unitPrice)
         => new() { Id = Guid.NewGuid(), InvoiceId = invoiceId, Position = position, Description = description.Trim(), Quantity = quantity, UnitPrice = unitPrice };
+
+    /// <summary>Una línea del catálogo: el nombre y el precio son los del producto en este momento.</summary>
+    public static InvoiceLine CreateFromProduct(Guid invoiceId, int position, Guid productId, string name, int quantity, decimal unitPrice)
+    {
+        var line = Create(invoiceId, position, name, quantity, unitPrice);
+        line.ProductId = productId;
+        return line;
+    }
 }

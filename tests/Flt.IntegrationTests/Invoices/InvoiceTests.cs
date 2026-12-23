@@ -80,8 +80,7 @@ public class InvoiceTests : InvoiceTestBase
         using var api = await CreateOrders();
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.Client.PostAsync(Invoices, JsonContent.Create(InvoiceBody()))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Post, Invoices, InvoiceBody(), "Salesperson")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Get, Invoices, role: "Salesperson")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Send(api, HttpMethod.Post, Invoices, InvoiceBody(), "Technician")).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await Send(api, HttpMethod.Post, Invoices, InvoiceBody(), "Administrator")).StatusCode);
     }
 

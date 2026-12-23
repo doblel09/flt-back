@@ -365,6 +365,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IncludeWarranty")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("InventoryDeducted")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime?>("IssuedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -457,6 +460,8 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(12,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
 
                     b.HasIndex("InvoiceId", "Position");
 
@@ -927,6 +932,14 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.HasOne("Flt.Domain.Settings.Brand", null)
                         .WithMany()
                         .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Flt.Domain.Invoices.InvoiceLine", b =>
+                {
+                    b.HasOne("Flt.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618

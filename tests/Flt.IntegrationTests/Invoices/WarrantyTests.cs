@@ -35,6 +35,18 @@ public class WarrantyTests : InvoiceTestBase
     }
 
     [Fact]
+    public async Task The_salesperson_reads_the_warranties_to_invoice_electronics_but_cannot_edit_them()
+    {
+        using var api = await CreateOrders();
+
+        var read = await Send(api, HttpMethod.Get, Warranties, null, "Salesperson");
+        var edit = await Send(api, HttpMethod.Put, Warranties, new { warranties = Array.Empty<object>() }, "Salesperson");
+
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, edit.StatusCode);
+    }
+
+    [Fact]
     public async Task Warranties_are_edited_by_the_area_users_and_validated()
     {
         using var api = await CreateOrders();

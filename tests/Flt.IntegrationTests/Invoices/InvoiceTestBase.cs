@@ -9,7 +9,7 @@ public abstract class InvoiceTestBase : OrdersTestBase
 {
     protected const string Invoices = "/v1/panel/invoices";
 
-    protected static Task<HttpResponseMessage> Send(OrdersApi api, HttpMethod method, string path, object? body = null, string role = "Technician")
+    protected static Task<HttpResponseMessage> Send(OrdersApi api, HttpMethod method, string path, object? body = null, string role = "Administrator")
         => api.Client.SendAsync(Request(method, path, role, body ?? (method == HttpMethod.Post ? new { } : null)));
 
     protected static object Line(string description = "Mano de obra", int quantity = 1, decimal unitPrice = 1000m) => new { description, quantity, unitPrice };
@@ -26,18 +26,18 @@ public abstract class InvoiceTestBase : OrdersTestBase
         return body;
     }
 
-    protected static async Task<JsonElement> NewDraft(OrdersApi api, Dictionary<string, object?>? body = null)
+    protected static async Task<JsonElement> NewDraft(OrdersApi api, Dictionary<string, object?>? body = null, string role = "Administrator")
     {
-        var response = await Send(api, HttpMethod.Post, Invoices, body ?? InvoiceBody());
+        var response = await Send(api, HttpMethod.Post, Invoices, body ?? InvoiceBody(), role);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return await Json(response);
     }
 
-    protected static async Task<Guid> NewDraftId(OrdersApi api, Dictionary<string, object?>? body = null) => (await NewDraft(api, body)).GetProperty("id").GetGuid();
+    protected static async Task<Guid> NewDraftId(OrdersApi api, Dictionary<string, object?>? body = null, string role = "Administrator") => (await NewDraft(api, body, role)).GetProperty("id").GetGuid();
 
-    protected static async Task<JsonElement> Issue(OrdersApi api, Guid id)
+    protected static async Task<JsonElement> Issue(OrdersApi api, Guid id, string role = "Administrator")
     {
-        var response = await Send(api, HttpMethod.Post, $"{Invoices}/{id}/issue");
+        var response = await Send(api, HttpMethod.Post, $"{Invoices}/{id}/issue", role: role);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await Json(response);
     }
@@ -53,9 +53,9 @@ public abstract class InvoiceTestBase : OrdersTestBase
     protected static Task<HttpResponseMessage> Pay(OrdersApi api, Guid id, decimal amount, string? method = "Cash")
         => Send(api, HttpMethod.Post, $"{Invoices}/{id}/payments", new { amount, method });
 
-    protected static async Task<JsonElement> Get(OrdersApi api, Guid id)
+    protected static async Task<JsonElement> Get(OrdersApi api, Guid id, string role = "Administrator")
     {
-        var response = await Send(api, HttpMethod.Get, $"{Invoices}/{id}");
+        var response = await Send(api, HttpMethod.Get, $"{Invoices}/{id}", role: role);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return await Json(response);
     }

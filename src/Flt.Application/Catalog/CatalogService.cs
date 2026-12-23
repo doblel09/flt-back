@@ -31,6 +31,7 @@ public sealed class CatalogService(IProductStore store, IFileStorage storage, St
 
         var query = search.Query?.Trim();
         var products = (await store.ListAsync(Area.Intercom, activeOnly: true, cancellationToken))
+            .Where(p => p.IsPublicIntercom) // los repuestos (020) nunca se muestran al público
             .Where(p => category is null || p.Category == category)
             .Where(p => search.BrandId is null || p.BrandId == search.BrandId)
             .Where(p => search.MinPrice is null || p.Price >= search.MinPrice)
