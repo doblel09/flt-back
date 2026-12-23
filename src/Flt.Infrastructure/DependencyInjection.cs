@@ -1,3 +1,5 @@
+using Flt.Application.Availability;
+using Flt.Infrastructure.Availability;
 using Flt.Application.Settings;
 using Flt.Infrastructure.Settings;
 using Flt.Application.Audit;
@@ -80,6 +82,9 @@ public static class DependencyInjection
 
         // Ajustes del negocio (007).
         services.AddScoped<ISettingsStore, SettingsStore>();
+
+        // Disponibilidad (008).
+        services.AddScoped<IAvailabilityStore, AvailabilityStore>();
 
         // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
         services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();

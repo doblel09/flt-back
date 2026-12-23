@@ -19,6 +19,12 @@ public static class ErrorCodes
     public const string InvalidRequest = "SOLICITUD_INVALIDA";
     public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
     public const string InternalError = "ERROR_INTERNO";
+    public const string OverlappingBlocks = "BLOQUES_CRUZADOS";
+    public const string InvalidEndTime = "HORA_FINAL_INVALIDA";
+    public const string InvalidBlock = "BLOQUE_INVALIDO";
+    public const string DateOutOfRange = "FECHA_FUERA_DE_RANGO";
+    public const string InvalidRange = "RANGO_INVALIDO";
+    public const string ConfirmationRequired = "CONFIRMACION_REQUERIDA";
     public const string InvalidRates = "TARIFA_INVALIDA";
     public const string InvalidBrand = "MARCA_INVALIDA";
     public const string ReservedBrand = "MARCA_RESERVADA";
