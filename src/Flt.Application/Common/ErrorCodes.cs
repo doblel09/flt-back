@@ -63,4 +63,6 @@ public static class ErrorCodes
     public const string InitialPaymentRequired = "PAGO_INICIAL_REQUERIDO";
     public const string BalancePending = "SALDO_PENDIENTE";
     public const string ProductWithoutInstallation = "PRODUCTO_SIN_INSTALACION";
+    public const string InvalidPickupPoint = "PUNTO_INVALIDO";
+    public const string PickupPointNotFound = "PUNTO_NO_ENCONTRADO";
 }

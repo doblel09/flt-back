@@ -15,22 +15,27 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
     // La fecha de hoy es la de Santo Domingo, no la de UTC: a las 10 de la noche allá ya es mañana en UTC.
     private DateOnly Today => DateOnly.FromDateTime(clock.SantoDomingoNow.DateTime);
 
-    public async Task<AvailabilityDto> GetAsync(Area area, CancellationToken cancellationToken)
-        => await BuildAsync(area, cancellationToken);
-
-    public async Task<AvailabilityDto> SetDayAsync(Area area, SetDayRequest request, CancellationToken cancellationToken)
+    public async Task<AvailabilityDto> GetAsync(Area area, CancellationToken cancellationToken, Guid? pickupPointId = null)
     {
+        EnsureScope(area, pickupPointId);
+        return await BuildAsync(area, cancellationToken, pickupPointId);
+    }
+
+    public async Task<AvailabilityDto> SetDayAsync(Area area, SetDayRequest request, CancellationToken cancellationToken, Guid? pickupPointId = null)
+    {
+        EnsureScope(area, pickupPointId);
         var date = ParseDate(request.Date, "date");
         EnsureInWindow(date);
         var blocks = ParseBlocks(request.Blocks);
 
-        await ReplaceAsync(area, [date], blocks, cancellationToken);
+        await ReplaceAsync(area, [date], blocks, pickupPointId, cancellationToken);
         await store.SaveAsync(cancellationToken);
-        return await BuildAsync(area, cancellationToken, await KeptAsync(area, [date], blocks, cancellationToken));
+        return await BuildAsync(area, cancellationToken, pickupPointId, await KeptAsync(area, [date], blocks, pickupPointId, cancellationToken));
     }
 
-    public async Task<RangeResultDto> ApplyRangeAsync(Area area, ApplyRangeRequest request, CancellationToken cancellationToken)
+    public async Task<RangeResultDto> ApplyRangeAsync(Area area, ApplyRangeRequest request, CancellationToken cancellationToken, Guid? pickupPointId = null)
     {
+        EnsureScope(area, pickupPointId);
         var from = ParseDate(request.From, "from");
         var to = ParseDate(request.To, "to");
         if (from > to)
@@ -47,7 +52,7 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
         if (days.Count == 0)
             throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "Ningún día del rango cae en los días de la semana elegidos.");
 
-        var existing = await store.ListAsync(area, days[0], days[^1], cancellationToken);
+        var existing = await store.ListAsync(area, days[0], days[^1], cancellationToken, pickupPointId);
         var newKey = Key(blocks);
         // Pide confirmar solo si algún día ya tiene horas distintas de las nuevas.
         var withHours = days.Count(day => existing.Any(b => b.Date == day) && Key(existing.Where(b => b.Date == day).Select(b => (b.Start, b.End))) != newKey);
@@ -56,24 +61,24 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
                 $"Esto reemplaza las horas de {withHours} {(withHours == 1 ? "día" : "días")}. Confirma para continuar.",
                 new { daysChanged = days.Count, daysWithHours = withHours });
 
-        await ReplaceAsync(area, days, blocks, cancellationToken);
+        await ReplaceAsync(area, days, blocks, pickupPointId, cancellationToken);
         await store.SaveAsync(cancellationToken);
-        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken, await KeptAsync(area, days, blocks, cancellationToken)));
+        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken, pickupPointId, await KeptAsync(area, days, blocks, pickupPointId, cancellationToken)));
     }
 
-    private async Task ReplaceAsync(Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, CancellationToken cancellationToken)
+    private async Task ReplaceAsync(Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, Guid? pickupPointId, CancellationToken cancellationToken)
     {
-        var existing = await store.ListAsync(area, days.Min(), days.Max(), cancellationToken);
+        var existing = await store.ListAsync(area, days.Min(), days.Max(), cancellationToken, pickupPointId);
         store.Remove(existing.Where(b => days.Contains(b.Date)));
         foreach (var day in days)
             foreach (var (start, end) in blocks)
-                store.Add(AvailabilityBlock.Create(area, day, start, end));
+                store.Add(AvailabilityBlock.Create(area, day, start, end, pickupPointId));
     }
 
-    private async Task<AvailabilityDto> BuildAsync(Area area, CancellationToken cancellationToken, IReadOnlyList<KeptAppointmentDto>? kept = null)
+    private async Task<AvailabilityDto> BuildAsync(Area area, CancellationToken cancellationToken, Guid? pickupPointId, IReadOnlyList<KeptAppointmentDto>? kept = null)
     {
         var window = AvailabilityRules.Window(Today);
-        var stored = await store.ListAsync(area, window[0], window[^1], cancellationToken);
+        var stored = await store.ListAsync(area, window[0], window[^1], cancellationToken, pickupPointId);
         var days = window.Select(day => new AvailabilityDayDto(
             Format(day),
             stored.Where(b => b.Date == day).OrderBy(b => b.Start).Select(b => new TimeBlockDto(Format(b.Start), Format(b.End))).ToList())).ToList();
@@ -82,8 +87,10 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
 
     /// <summary>DIS-05: las citas activas de esos días que no caben en las horas nuevas. No se tocan: solo se avisan.</summary>
     private async Task<IReadOnlyList<KeptAppointmentDto>> KeptAsync(
-        Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, CancellationToken cancellationToken)
+        Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, Guid? pickupPointId, CancellationToken cancellationToken)
     {
+        // Las recogidas no tienen citas que avisar: solo las visitas de intercomunicación.
+        if (pickupPointId is not null) return [];
         var appointments = await agenda.ListActiveAppointmentsAsync(area, LocalTime.ToUtc(days.Min(), 0), LocalTime.ToUtc(days.Max().AddDays(1), 0), cancellationToken);
         var kept = new List<KeptAppointmentDto>();
         foreach (var a in appointments.OrderBy(a => a.StartUtc))
@@ -96,6 +103,15 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
         }
 
         return kept;
+    }
+
+    /// <summary>DIS-03: los bloques de electrónicos son de un punto y los de intercomunicación no.</summary>
+    private static void EnsureScope(Area area, Guid? pickupPointId)
+    {
+        if (!AvailabilityBlock.IsValidScope(area, pickupPointId))
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidPickupPoint,
+                area == Area.Electronics ? "Las horas de electrónicos son de un punto de recogida. Elige uno." : "Las horas de intercomunicación no llevan punto de recogida.",
+                new { fields = new[] { "pickupPointId" } });
     }
 
     private void EnsureInWindow(DateOnly date)

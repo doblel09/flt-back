@@ -120,6 +120,9 @@ public static class DependencyInjection
         services.AddScoped<IAvailabilityStore, AvailabilityStore>();
         services.AddScoped<IAgendaStore, AgendaStore>();
 
+        // Puntos de recogida (024).
+        services.AddScoped<Flt.Application.Pickup.IPickupStore, Flt.Infrastructure.Pickup.PickupStore>();
+
         // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
         services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();
         services.AddOptions<WebOptions>()

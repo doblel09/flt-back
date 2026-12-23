@@ -4,6 +4,7 @@ using Flt.Domain.Catalog;
 using Flt.Domain.Files;
 using Flt.Domain.Invoices;
 using Flt.Domain.Orders;
+using Flt.Domain.Pickup;
 using Flt.Domain.Availability;
 using Flt.Domain.Settings;
 using Flt.Infrastructure.Identity;
@@ -37,6 +38,8 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Warranty> Warranties => Set<Warranty>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<PickupPoint> PickupPoints => Set<PickupPoint>();
+    public DbSet<PickupBooking> PickupBookings => Set<PickupBooking>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -329,8 +332,29 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.ToTable("AvailabilityBlocks");
             e.HasKey(x => x.Id);
             e.Property(x => x.Area).HasConversion<string>().HasMaxLength(16).IsRequired();
-            // Lo que se consulta: los bloques de un área en un rango de fechas.
-            e.HasIndex(x => new { x.Area, x.Date, x.Start });
+            // Un punto nunca se borra (se desactiva); aun así la base no deja borrar uno que tiene horas.
+            e.HasOne<PickupPoint>().WithMany().HasForeignKey(x => x.PickupPointId).OnDelete(DeleteBehavior.Restrict);
+            // Lo que se consulta: los bloques de un área (y de un punto) en un rango de fechas.
+            e.HasIndex(x => new { x.Area, x.PickupPointId, x.Date, x.Start });
+        });
+
+        modelBuilder.Entity<PickupPoint>(e =>
+        {
+            e.ToTable("PickupPoints");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(PickupPoint.MaxNameLength).IsRequired();
+            e.Property(x => x.Address).HasMaxLength(PickupPoint.MaxAddressLength).IsRequired();
+        });
+
+        modelBuilder.Entity<PickupBooking>(e =>
+        {
+            e.ToTable("PickupBookings");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            // Sin llave a la orden: la orden de tienda llega con 025 y confirma el apartado después.
+            e.HasOne<PickupPoint>().WithMany().HasForeignKey(x => x.PickupPointId).OnDelete(DeleteBehavior.Restrict);
+            // Lo que se consulta: lo que ocupa cada hora de un punto.
+            e.HasIndex(x => new { x.PickupPointId, x.StartUtc });
         });
     }
 }

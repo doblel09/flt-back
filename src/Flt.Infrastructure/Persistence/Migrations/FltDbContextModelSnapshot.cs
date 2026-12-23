@@ -178,12 +178,17 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.Property<TimeOnly>("End")
                         .HasColumnType("time without time zone");
 
+                    b.Property<Guid?>("PickupPointId")
+                        .HasColumnType("uuid");
+
                     b.Property<TimeOnly>("Start")
                         .HasColumnType("time without time zone");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Area", "Date", "Start");
+                    b.HasIndex("PickupPointId");
+
+                    b.HasIndex("Area", "PickupPointId", "Date", "Start");
 
                     b.ToTable("AvailabilityBlocks", "public");
                 });
@@ -855,6 +860,66 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.ToTable("OutgoingEmails", "public");
                 });
 
+            modelBuilder.Entity("Flt.Domain.Pickup.PickupBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("HeldUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PickupPointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PickupPointId", "StartUtc");
+
+                    b.ToTable("PickupBookings", "public");
+                });
+
+            modelBuilder.Entity("Flt.Domain.Pickup.PickupPoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("HourlyCapacity")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PickupPoints", "public");
+                });
+
             modelBuilder.Entity("Flt.Domain.Settings.BankAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -974,6 +1039,14 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.ToTable("ServiceRates", "public");
                 });
 
+            modelBuilder.Entity("Flt.Domain.Availability.AvailabilityBlock", b =>
+                {
+                    b.HasOne("Flt.Domain.Pickup.PickupPoint", null)
+                        .WithMany()
+                        .HasForeignKey("PickupPointId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("Flt.Domain.Catalog.Product", b =>
                 {
                     b.HasOne("Flt.Domain.Settings.Brand", null)
@@ -995,6 +1068,15 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.HasOne("Flt.Domain.Catalog.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Flt.Domain.Pickup.PickupBooking", b =>
+                {
+                    b.HasOne("Flt.Domain.Pickup.PickupPoint", null)
+                        .WithMany()
+                        .HasForeignKey("PickupPointId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

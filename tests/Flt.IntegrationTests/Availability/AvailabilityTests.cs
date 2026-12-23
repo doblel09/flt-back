@@ -200,22 +200,6 @@ public class AvailabilityTests
         Assert.Equal(HttpStatusCode.OK, (await SetDay(client, 2, Block("08:00", "12:00"), Block("12:00", "17:00"))).StatusCode);
     }
 
-    [Fact]
-    public async Task DIS_01_each_area_has_its_own_hours_and_publishing_one_does_not_touch_the_other()
-    {
-        using var factory = new ApiFactory();
-        var client = factory.CreateClient();
-        const string electronics = "/v1/panel/availability/electronics";
-
-        await Send(client, HttpMethod.Put, electronics, "Salesperson", new { date = D(2), blocks = new[] { Block("10:00", "14:00") } });
-        await SetDay(client, 2, Block("08:00", "12:00"));
-
-        Assert.Equal(["08:00-12:00"], await BlocksOf(client, 2));
-        var calendar = await Json(await Send(client, HttpMethod.Get, electronics, "Salesperson"));
-        var day = calendar.GetProperty("days").EnumerateArray().Single(d => d.GetProperty("date").GetString() == D(2));
-        Assert.Equal("10:00", day.GetProperty("blocks")[0].GetProperty("start").GetString());
-    }
-
     // --- DIS-04: horas para un rango -------------------------------------------------------------------
 
     private static object Range(int from, int to, int[] weekdays, params object[] blocks) => new { from = D(from), to = D(to), weekdays, blocks };
@@ -358,20 +342,17 @@ public class AvailabilityTests
     // --- permisos ---------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task Each_area_is_for_its_own_roles_and_the_administrator_reaches_both()
+    public async Task Intercom_is_for_technician_and_administrator_only()
     {
         using var factory = new ApiFactory();
         var client = factory.CreateClient();
-        const string electronics = "/v1/panel/availability/electronics";
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Get, Intercom, role: null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send(client, HttpMethod.Put, Intercom, role: null, body: new { date = D(1), blocks = Array.Empty<object>() })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Get, Intercom, "Salesperson")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Get, electronics, "Technician")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(client, HttpMethod.Put, $"{Intercom}/range", "Salesperson", Range(1, 2, [1], Block("08:00", "12:00")))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Get, Intercom, "Administrator")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Get, electronics, "Administrator")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Get, electronics, "Salesperson")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Send(client, HttpMethod.Get, Intercom, "Technician")).StatusCode);
     }
 
     [Fact]
