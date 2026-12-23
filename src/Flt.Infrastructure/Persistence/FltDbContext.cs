@@ -1,4 +1,5 @@
 using Flt.Domain;
+using Flt.Domain.Availability;
 using Flt.Domain.Settings;
 using Flt.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<AvailabilityBlock> AvailabilityBlocks => Set<AvailabilityBlock>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -98,6 +100,15 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Bank).HasMaxLength(BankAccount.MaxBankLength).IsRequired();
             e.Property(x => x.Number).HasMaxLength(BankAccount.MaxNumberLength).IsRequired();
             e.Property(x => x.Holder).HasMaxLength(BankAccount.MaxHolderLength).IsRequired();
+        });
+
+        modelBuilder.Entity<AvailabilityBlock>(e =>
+        {
+            e.ToTable("AvailabilityBlocks");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Area).HasConversion<string>().HasMaxLength(16).IsRequired();
+            // Lo que se consulta: los bloques de un área en un rango de fechas.
+            e.HasIndex(x => new { x.Area, x.Date, x.Start });
         });
     }
 }

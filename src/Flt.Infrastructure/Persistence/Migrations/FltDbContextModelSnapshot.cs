@@ -67,6 +67,33 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.ToTable("AuditEntries", "public");
                 });
 
+            modelBuilder.Entity("Flt.Domain.Availability.AvailabilityBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("time without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Area", "Date", "Start");
+
+                    b.ToTable("AvailabilityBlocks", "public");
+                });
+
             modelBuilder.Entity("Flt.Domain.OutgoingEmail", b =>
                 {
                     b.Property<Guid>("Id")

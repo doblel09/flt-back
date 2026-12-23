@@ -1,0 +1,119 @@
+using System.Globalization;
+using System.Net;
+using Flt.Application.Common;
+using Flt.Domain;
+using Flt.Domain.Availability;
+
+namespace Flt.Application.Availability;
+
+public sealed class AvailabilityService(IAvailabilityStore store, IClock clock) : IAvailabilityService
+{
+    private static readonly string[] TimeFormats = ["HH:mm", "H:mm", "HH:mm:ss"];
+
+    // La fecha de hoy es la de Santo Domingo, no la de UTC: a las 10 de la noche allá ya es mañana en UTC.
+    private DateOnly Today => DateOnly.FromDateTime(clock.SantoDomingoNow.DateTime);
+
+    public async Task<AvailabilityDto> GetAsync(Area area, CancellationToken cancellationToken)
+        => await BuildAsync(area, cancellationToken);
+
+    public async Task<AvailabilityDto> SetDayAsync(Area area, SetDayRequest request, CancellationToken cancellationToken)
+    {
+        var date = ParseDate(request.Date, "date");
+        EnsureInWindow(date);
+        var blocks = ParseBlocks(request.Blocks);
+
+        await ReplaceAsync(area, [date], blocks, cancellationToken);
+        await store.SaveAsync(cancellationToken);
+        return await BuildAsync(area, cancellationToken);
+    }
+
+    public async Task<RangeResultDto> ApplyRangeAsync(Area area, ApplyRangeRequest request, CancellationToken cancellationToken)
+    {
+        var from = ParseDate(request.From, "from");
+        var to = ParseDate(request.To, "to");
+        if (from > to)
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "La fecha final no puede ser anterior a la inicial.");
+        EnsureInWindow(from);
+        EnsureInWindow(to);
+
+        var weekdays = request.Weekdays ?? [];
+        if (weekdays.Count == 0 || weekdays.Any(d => d is < 0 or > 6))
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "Elige al menos un día de la semana.");
+
+        var blocks = ParseBlocks(request.Blocks);
+        var days = AvailabilityRules.DatesInRange(from, to, weekdays.Select(d => (DayOfWeek)d).ToHashSet());
+        if (days.Count == 0)
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "Ningún día del rango cae en los días de la semana elegidos.");
+
+        var existing = await store.ListAsync(area, days[0], days[^1], cancellationToken);
+        var newKey = Key(blocks);
+        // Pide confirmar solo si algún día ya tiene horas distintas de las nuevas.
+        var withHours = days.Count(day => existing.Any(b => b.Date == day) && Key(existing.Where(b => b.Date == day).Select(b => (b.Start, b.End))) != newKey);
+        if (withHours > 0 && request.ConfirmReplace != true)
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.ConfirmationRequired,
+                $"Esto reemplaza las horas de {withHours} {(withHours == 1 ? "día" : "días")}. Confirma para continuar.",
+                new { daysChanged = days.Count, daysWithHours = withHours });
+
+        await ReplaceAsync(area, days, blocks, cancellationToken);
+        await store.SaveAsync(cancellationToken);
+        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken));
+    }
+
+    private async Task ReplaceAsync(Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, CancellationToken cancellationToken)
+    {
+        var existing = await store.ListAsync(area, days.Min(), days.Max(), cancellationToken);
+        store.Remove(existing.Where(b => days.Contains(b.Date)));
+        foreach (var day in days)
+            foreach (var (start, end) in blocks)
+                store.Add(AvailabilityBlock.Create(area, day, start, end));
+    }
+
+    private async Task<AvailabilityDto> BuildAsync(Area area, CancellationToken cancellationToken)
+    {
+        var window = AvailabilityRules.Window(Today);
+        var stored = await store.ListAsync(area, window[0], window[^1], cancellationToken);
+        var days = window.Select(day => new AvailabilityDayDto(
+            Format(day),
+            stored.Where(b => b.Date == day).OrderBy(b => b.Start).Select(b => new TimeBlockDto(Format(b.Start), Format(b.End))).ToList())).ToList();
+        return new AvailabilityDto(Format(window[0]), Format(window[^1]), days);
+    }
+
+    private void EnsureInWindow(DateOnly date)
+    {
+        if (!AvailabilityRules.IsInWindow(date, Today))
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.DateOutOfRange,
+                $"Solo se pueden publicar horas de hoy a los próximos 13 días (hasta el {Format(AvailabilityRules.LastDay(Today))}).");
+    }
+
+    private static DateOnly ParseDate(string? text, string field)
+    {
+        if (DateOnly.TryParseExact(text?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return date;
+        throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRequest, "Escribe una fecha válida, como 2026-03-10.", new { fields = new[] { field } });
+    }
+
+    private static IReadOnlyList<(TimeOnly Start, TimeOnly End)> ParseBlocks(IReadOnlyList<TimeBlockDto>? blocks)
+    {
+        var parsed = new List<(TimeOnly, TimeOnly)>();
+        foreach (var block in blocks ?? [])
+        {
+            if (!TimeOnly.TryParseExact(block.Start?.Trim(), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
+                || !TimeOnly.TryParseExact(block.End?.Trim(), TimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var end))
+                throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidBlock, "Revisa las horas: usa el formato de 24 horas, como 08:00.");
+            parsed.Add((start, end));
+        }
+
+        return AvailabilityRules.CheckBlocks(parsed) switch
+        {
+            BlockProblem.EndNotAfterStart => throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidEndTime, "La hora final debe ser mayor que la inicial."),
+            BlockProblem.Overlap => throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.OverlappingBlocks, "Hay horas que se cruzan. Revisa los bloques."),
+            _ => AvailabilityRules.Sorted(parsed),
+        };
+    }
+
+    private static string Key(IEnumerable<(TimeOnly Start, TimeOnly End)> blocks)
+        => string.Join(";", blocks.OrderBy(b => b.Start).Select(b => $"{b.Start:HH:mm}-{b.End:HH:mm}"));
+
+    private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+}
