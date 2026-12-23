@@ -9,8 +9,6 @@ public static class AuthorizationSetup
 {
     public static IServiceCollection AddFltAuthorization(this IServiceCollection services)
     {
-        // Sin esquema por defecto: el inicio de sesión llega con el requerimiento 003.
-        services.AddAuthentication();
         services.AddAuthorization(o =>
         {
             o.AddPolicy(AuthorizationPolicies.CanAccessIntercom, p => p.RequireAssertion(c => CanAccess(c.User, Area.Intercom)));

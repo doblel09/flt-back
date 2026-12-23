@@ -47,6 +47,7 @@ services:
       InitialUsers__Technician__Email: ${INITIAL_TECHNICIAN_EMAIL:?Define INITIAL_TECHNICIAN_EMAIL en .env}
       InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
       InitialUsers__DefaultPassword: ${INITIAL_DEFAULT_PASSWORD:?Define INITIAL_DEFAULT_PASSWORD en .env}
+      Auth__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env}
     ports: ["5080:8080"]
 
 volumes:

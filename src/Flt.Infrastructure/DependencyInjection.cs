@@ -1,5 +1,7 @@
+using Flt.Application.Auth;
 using Flt.Application.Common;
 using Flt.Application.Health;
+using Flt.Infrastructure.Auth;
 using Flt.Infrastructure.Clock;
 using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
@@ -39,6 +41,19 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(InitialUsersOptions.SectionName))
             .ValidateOnStart();
         services.AddScoped<InitialUsersSeeder>();
+
+        // Inicio de sesión (003). La clave de firma sale del entorno; la API no arranca si falta o es floja.
+        services.AddSingleton<IValidateOptions<AuthOptions>, AuthOptionsValidator>();
+        services.AddOptions<AuthOptions>()
+            .Bind(configuration.GetSection(AuthOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<AuthOptions>>().Value);
+        services.AddSingleton<ITokenService, TokenService>();
+        services.AddScoped<UserAuthenticator>();
+        services.AddScoped<IUserAuthenticator>(sp => sp.GetRequiredService<UserAuthenticator>());
+        services.AddScoped<ISessionStore, SessionStore>();
+        services.AddScoped<ISessionValidator, SessionValidator>();
+        services.AddScoped<SessionCleaner>();
         return services;
     }
 }
