@@ -8,7 +8,13 @@ public sealed record TimeBlockDto(string? Start, string? End);
 public sealed record AvailabilityDayDto(string Date, IReadOnlyList<TimeBlockDto> Blocks);
 
 /// <summary>El calendario de 14 días de un área, de hoy a hoy + 13, con la fecha de Santo Domingo.</summary>
-public sealed record AvailabilityDto(string From, string To, IReadOnlyList<AvailabilityDayDto> Days);
+/// <summary>
+/// <c>KeptAppointments</c>: al publicar, las citas activas que quedaron fuera de las horas nuevas. Se conservan y se avisan (DIS-05);
+/// en una consulta simple va vacía.
+/// </summary>
+public sealed record AvailabilityDto(string From, string To, IReadOnlyList<AvailabilityDayDto> Days, IReadOnlyList<KeptAppointmentDto> KeptAppointments);
+
+public sealed record KeptAppointmentDto(Guid Id, string Date, string Start, string End, string Status);
 
 /// <summary>Publica un día: reemplaza todos sus bloques. Sin bloques, el día queda cerrado.</summary>
 public sealed record SetDayRequest([Required] string? Date, IReadOnlyList<TimeBlockDto>? Blocks);

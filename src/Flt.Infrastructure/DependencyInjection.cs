@@ -1,3 +1,5 @@
+using Flt.Application.Agenda;
+using Flt.Infrastructure.Agenda;
 using Flt.Application.Visits;
 using Flt.Infrastructure.Visits;
 using Flt.Application.Availability;
@@ -97,6 +99,7 @@ public static class DependencyInjection
 
         // Disponibilidad (008).
         services.AddScoped<IAvailabilityStore, AvailabilityStore>();
+        services.AddScoped<IAgendaStore, AgendaStore>();
 
         // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
         services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();

@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Net;
+using Flt.Application.Agenda;
 using Flt.Application.Common;
 using Flt.Domain;
+using Flt.Domain.Agenda;
 using Flt.Domain.Availability;
 
 namespace Flt.Application.Availability;
 
-public sealed class AvailabilityService(IAvailabilityStore store, IClock clock) : IAvailabilityService
+public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore agenda, IClock clock) : IAvailabilityService
 {
     private static readonly string[] TimeFormats = ["HH:mm", "H:mm", "HH:mm:ss"];
 
@@ -24,7 +26,7 @@ public sealed class AvailabilityService(IAvailabilityStore store, IClock clock) 
 
         await ReplaceAsync(area, [date], blocks, cancellationToken);
         await store.SaveAsync(cancellationToken);
-        return await BuildAsync(area, cancellationToken);
+        return await BuildAsync(area, cancellationToken, await KeptAsync(area, [date], blocks, cancellationToken));
     }
 
     public async Task<RangeResultDto> ApplyRangeAsync(Area area, ApplyRangeRequest request, CancellationToken cancellationToken)
@@ -56,7 +58,7 @@ public sealed class AvailabilityService(IAvailabilityStore store, IClock clock) 
 
         await ReplaceAsync(area, days, blocks, cancellationToken);
         await store.SaveAsync(cancellationToken);
-        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken));
+        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken, await KeptAsync(area, days, blocks, cancellationToken)));
     }
 
     private async Task ReplaceAsync(Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, CancellationToken cancellationToken)
@@ -68,14 +70,32 @@ public sealed class AvailabilityService(IAvailabilityStore store, IClock clock) 
                 store.Add(AvailabilityBlock.Create(area, day, start, end));
     }
 
-    private async Task<AvailabilityDto> BuildAsync(Area area, CancellationToken cancellationToken)
+    private async Task<AvailabilityDto> BuildAsync(Area area, CancellationToken cancellationToken, IReadOnlyList<KeptAppointmentDto>? kept = null)
     {
         var window = AvailabilityRules.Window(Today);
         var stored = await store.ListAsync(area, window[0], window[^1], cancellationToken);
         var days = window.Select(day => new AvailabilityDayDto(
             Format(day),
             stored.Where(b => b.Date == day).OrderBy(b => b.Start).Select(b => new TimeBlockDto(Format(b.Start), Format(b.End))).ToList())).ToList();
-        return new AvailabilityDto(Format(window[0]), Format(window[^1]), days);
+        return new AvailabilityDto(Format(window[0]), Format(window[^1]), days, kept ?? []);
+    }
+
+    /// <summary>DIS-05: las citas activas de esos días que no caben en las horas nuevas. No se tocan: solo se avisan.</summary>
+    private async Task<IReadOnlyList<KeptAppointmentDto>> KeptAsync(
+        Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, CancellationToken cancellationToken)
+    {
+        var appointments = await agenda.ListActiveAppointmentsAsync(area, LocalTime.ToUtc(days.Min(), 0), LocalTime.ToUtc(days.Max().AddDays(1), 0), cancellationToken);
+        var kept = new List<KeptAppointmentDto>();
+        foreach (var a in appointments.OrderBy(a => a.StartUtc))
+        {
+            var (day, start) = LocalTime.FromUtc(a.StartUtc);
+            var end = start + (int)(a.EndUtc - a.StartUtc).TotalMinutes;
+            if (!days.Contains(day)) continue;
+            var fits = blocks.Any(b => b.Start.Hour * 60 + b.Start.Minute <= start && end <= b.End.Hour * 60 + b.End.Minute);
+            if (!fits) kept.Add(new KeptAppointmentDto(a.Id, Format(day), Format(TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(start))), Format(TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(end % 1440))), a.Status.ToString()));
+        }
+
+        return kept;
     }
 
     private void EnsureInWindow(DateOnly date)
