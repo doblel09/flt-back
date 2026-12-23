@@ -26,6 +26,9 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
         return (await db.Orders.MaxAsync(o => (int?)o.Number, cancellationToken) ?? 0) + 1;
     }
 
+    public Task<Order?> FindOrderByTrackingCodeAsync(string trackingCode, CancellationToken cancellationToken)
+        => db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.TrackingCode == trackingCode, cancellationToken);
+
     public Task<Order?> FindOrderAsync(Guid id, CancellationToken cancellationToken) => db.Orders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
     public Task<Customer?> FindCustomerAsync(Guid id, CancellationToken cancellationToken) => db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);

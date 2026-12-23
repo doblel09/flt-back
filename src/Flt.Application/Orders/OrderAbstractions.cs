@@ -16,6 +16,8 @@ public interface IOrderStore
     /// <summary>El siguiente consecutivo. No se repite aunque dos clientes manden a la vez.</summary>
     Task<int> NextNumberAsync(CancellationToken cancellationToken);
 
+    Task<Order?> FindOrderByTrackingCodeAsync(string trackingCode, CancellationToken cancellationToken);
+
     Task<Order?> FindOrderAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Customer?> FindCustomerAsync(Guid id, CancellationToken cancellationToken);
@@ -31,6 +33,12 @@ public interface IRepairService
 {
     /// <summary>Crea la orden Pendiente con su cliente, su solicitud, sus fotos y su cita (si hay). Todo o nada.</summary>
     Task<OrderCreatedDto> CreateAsync(CreateRepairRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken);
+}
+
+public interface ITrackingService
+{
+    /// <summary>La orden de ese enlace privado. Si el código no existe, no se da ninguna pista (SEG-01).</summary>
+    Task<TrackingDto> GetAsync(string trackingCode, CancellationToken cancellationToken);
 }
 
 /// <summary>Los textos de una orden que comparten la pantalla y los correos.</summary>
