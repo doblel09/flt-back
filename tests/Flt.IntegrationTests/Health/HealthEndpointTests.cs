@@ -18,7 +18,7 @@ public class HealthEndpointTests
         using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/v1/salud");
+        var response = await client.GetAsync("/v1/health");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var health = await response.Content.ReadFromJsonAsync<HealthDto>();
@@ -32,12 +32,21 @@ public class HealthEndpointTests
         using var factory = new ApiFactory(databaseDown: true);
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/v1/salud");
+        var response = await client.GetAsync("/v1/health");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ErrorDto>();
         Assert.Equal("BASE_DATOS_NO_DISPONIBLE", error!.Code);
         Assert.Contains("no está disponible", error.Message);
+    }
+
+    [Fact]
+    public async Task The_old_Spanish_route_no_longer_exists()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/v1/salud")).StatusCode);
     }
 
     [Fact]

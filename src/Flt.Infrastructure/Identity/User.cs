@@ -13,4 +13,7 @@ public class User : IdentityUser<Guid>
 
     /// <summary>Con false la cuenta existe pero no puede entrar (lo aplica el inicio de sesión, requerimiento 003).</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Último intervalo TOTP aceptado. Un código solo vale si su intervalo es posterior a este.</summary>
+    public long? LastTotpStep { get; set; }
 }

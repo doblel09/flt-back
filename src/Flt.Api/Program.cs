@@ -1,3 +1,4 @@
+using Flt.Api.Auth;
 using Flt.Api.Authorization;
 using Flt.Application;
 using Flt.Infrastructure;
@@ -9,9 +10,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 builder.Services.AddFltApplication();
 builder.Services.AddFltInfrastructure(builder.Configuration);
+builder.Services.AddFltAuthentication(builder.Configuration);
 builder.Services.AddFltAuthorization();
 
 var app = builder.Build();

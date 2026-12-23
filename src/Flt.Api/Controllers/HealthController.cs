@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Flt.Api.Controllers;
 
 [ApiController]
-[Route("v1/salud")]
+[Route("v1/health")]
 public sealed class HealthController(IHealthService health) : ControllerBase
 {
     [HttpGet]

@@ -87,6 +87,7 @@ public class PostgresMigrationsTests : IAsyncLifetime
         Assert.Contains("Users", identityTables);
         Assert.Contains("Roles", identityTables);
         Assert.Contains("UserRoles", identityTables);
+        Assert.Contains("Sessions", identityTables);
         // En `public` no cae ninguna tabla de Identity: solo el historial del negocio.
         Assert.Equal(["__EFMigrationsHistory"],
             await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"));
@@ -120,10 +121,11 @@ public class PostgresStartupTests : IAsyncLifetime
             b.UseSetting("InitialUsers:Technician:Email", ApiFactory.TechnicianEmail);
             b.UseSetting("InitialUsers:Salesperson:Email", ApiFactory.SalespersonEmail);
             b.UseSetting("InitialUsers:DefaultPassword", ApiFactory.DefaultPassword);
+            b.UseSetting("Auth:SigningKey", ApiFactory.SigningKey);
         });
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync("/v1/salud");
+        var response = await client.GetAsync("/v1/health");
 
         Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
         using var scope = factory.Services.CreateScope();

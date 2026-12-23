@@ -3,4 +3,8 @@
     <ProjectReference Include="..\Flt.Application\Flt.Application.csproj" />
     <ProjectReference Include="..\Flt.Infrastructure\Flt.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
 </Project>
