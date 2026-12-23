@@ -1,0 +1,9 @@
+@* «Hola, Ana.» Solo si el modelo trae el nombre. El nombre se escribe como texto: Blazor escapa lo que contenga. *@
+@if (!string.IsNullOrWhiteSpace(Name))
+{
+    <EmailRow Bottom="12">@EmailContent.Greeting(Name)</EmailRow>
+}
+
+@code {
+    [Parameter] public string? Name { get; set; }
+}

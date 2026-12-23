@@ -1,5 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <ItemGroup>
+    <ProjectReference Include="..\Flt.Application\Flt.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Se copia de docs/diseno/correos: esa carpeta no está en el repositorio. -->
+    <EmbeddedResource Include="Assets\logo-correo.png" LogicalName="Flt.Emails.logo-correo.png" />
   </ItemGroup>
 </Project>

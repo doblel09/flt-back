@@ -1,0 +1,10 @@
+@* Una fila de texto de la tarjeta. Por omisión, texto oscuro; Muted lo pasa al gris de las notas. *@
+<tr><td style="padding: 0 32px @(Bottom)px; font-family: Inter, Arial, Helvetica, sans-serif; font-size: 16px; line-height: 24px; color: @(Muted ? "#55617A" : "#04143C")">@ChildContent</td></tr>
+
+@code {
+    [Parameter] public int Bottom { get; set; } = 12;
+
+    [Parameter] public bool Muted { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

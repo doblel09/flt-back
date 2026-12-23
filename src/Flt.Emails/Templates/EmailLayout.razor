@@ -1,0 +1,38 @@
+@* Base común de todos los correos (COR-02). Sale de docs/diseno/correos/plantilla-base.html: tarjeta de 560 px,
+   cabecera con el logo incrustado (cid:logo-flt) y el nombre en texto, y el pie con la ciudad y el teléfono.
+   Estilos en línea y tablas, que es lo que aceptan los programas de correo. *@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>@Subject</title>
+</head>
+<body style="margin: 0; padding: 0; background: #F5F7FB">
+<div style="display: none; max-height: 0; overflow: hidden">@Preheader</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background: #F5F7FB;"><tbody><tr><td align="center" valign="top" style="padding: 32px 16px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width: 560px; background: #FFFFFF; border: 1px solid #D5DCEA; border-radius: 10px; border-collapse: separate; text-align: left"><tbody>
+<tr><td style="padding: 22px 32px; border-bottom: 1px solid #D5DCEA"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tbody><tr><td style="padding-right: 12px"><img src="cid:logo-flt" width="44" height="45" alt="@NoAlt" style="display: block; border: 0"></td><td style="font-family: Montserrat, Arial, Helvetica, sans-serif; font-weight: 800; font-size: 18px; color: #04143C">FLT <span style="color: #043CC8">TECHNOLOGIES</span></td></tr></tbody></table></td></tr>
+<tr><td style="padding: 32px 32px 16px"><h1 style="margin: 0; font-family: Montserrat, Arial, Helvetica, sans-serif; font-weight: 700; font-size: 26px; line-height: 32px; color: #04143C">@Title</h1></td></tr>
+@ChildContent
+<tr><td style="padding: 20px 32px; background: #F5F7FB; border-top: 1px solid #D5DCEA; border-radius: 0 0 10px 10px; font-family: Inter, Arial, Helvetica, sans-serif; font-size: 14px; line-height: 21px; color: #55617A">@EmailContent.FooterLine1<br>@EmailContent.FooterLine2</td></tr>
+</tbody></table></td></tr></tbody></table>
+</body>
+</html>
+
+@code {
+    /// <summary>Asunto, también como título del documento.</summary>
+    [Parameter, EditorRequired] public string Subject { get; set; } = "";
+
+    /// <summary>Lo que se ve en la bandeja de entrada junto al asunto.</summary>
+    [Parameter, EditorRequired] public string Preheader { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // El nombre de la empresa ya está escrito al lado del logo: la imagen no repite texto. Va desde código porque
+    // Blazor quita un alt="" escrito a mano y deja un atributo sin valor.
+    private const string NoAlt = "";
+}

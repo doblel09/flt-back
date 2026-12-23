@@ -1,8 +1,11 @@
 using Flt.Application.Auth;
 using Flt.Application.Common;
+using Flt.Application.Emails;
 using Flt.Application.Health;
 using Flt.Infrastructure.Auth;
+using Flt.Emails;
 using Flt.Infrastructure.Clock;
+using Flt.Infrastructure.Emails;
 using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -54,6 +57,16 @@ public static class DependencyInjection
         services.AddScoped<ISessionStore, SessionStore>();
         services.AddScoped<ISessionValidator, SessionValidator>();
         services.AddScoped<SessionCleaner>();
+
+        // Correos (004): plantillas en Blazor, cola en la base y envío por SMTP. Los datos del proveedor salen del entorno.
+        services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
+        services.AddOptions<EmailOptions>()
+            .Bind(configuration.GetSection(EmailOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<EmailOptions>>().Value);
+        services.AddScoped<IOutgoingEmailStore, OutgoingEmailStore>();
+        services.AddSingleton<IEmailRenderer, BlazorEmailRenderer>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
         return services;
     }
 }

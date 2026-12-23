@@ -1,0 +1,51 @@
+namespace Flt.Emails.Templates;
+
+/// <summary>Textos que comparten el HTML y la versión de solo texto, para que nunca se desalineen.</summary>
+public static class EmailContent
+{
+    public const string BrandName = "FLT Technologies";
+    public const string FooterLine1 = "FLT Technologies, Santo Domingo Este";
+    public const string FooterLine2 = "829-780-8056";
+
+    public const string CreatePasswordSubject = "Crea tu contraseña";
+    public const string CreatePasswordPreheader = "Usa este enlace para crear tu contraseña.";
+    public const string CreatePasswordIntro = "Recibimos una solicitud para cambiar la contraseña de tu cuenta en el panel.";
+    public const string CreatePasswordButton = "Crear contraseña";
+    public const string CreatePasswordIgnore = "Si no lo pediste, ignora este correo. Tu contraseña no cambiará.";
+    public const string LinkFallbackIntro = "Si el botón no abre, copia este enlace:";
+
+    public const string PasswordChangedSubject = "Tu contraseña cambió";
+    public const string PasswordChangedPreheader = "La contraseña de tu cuenta en el panel cambió.";
+    public const string PasswordChangedSessions = "Cerramos tu sesión en todos los equipos. Entra otra vez con la contraseña nueva.";
+    public const string PasswordChangedWasNotYouQuestion = "¿No fuiste tú?";
+    public const string PasswordChangedWasNotYouAnswer = " Pide un enlace nuevo en la página de acceso, con “Olvidé mi contraseña”, y avisa al administrador.";
+
+    public static string Greeting(string? name) => string.IsNullOrWhiteSpace(name) ? "" : $"Hola, {name.Trim()}.";
+
+    public static string ValidityPhrase(TimeSpan validFor)
+    {
+        static string Plural(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
+
+        if (validFor.TotalDays >= 1 && validFor.TotalHours % 24 == 0) return Plural((int)validFor.TotalDays, "día", "días");
+        if (validFor.TotalHours >= 1 && validFor.TotalMinutes % 60 == 0) return Plural((int)validFor.TotalHours, "hora", "horas");
+        return Plural(Math.Max(1, (int)Math.Round(validFor.TotalMinutes)), "minuto", "minutos");
+    }
+
+    public static string CreatePasswordValidity(TimeSpan validFor)
+        => $"El enlace funciona durante {ValidityPhrase(validFor)} y se usa una sola vez.";
+
+    /// <summary>«martes 22 de diciembre de 2026 a las 4:10 p. m.», en hora de Santo Domingo y reloj de 12 horas.</summary>
+    public static string SpanishDateTime(DateTimeOffset moment)
+    {
+        string[] days = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+        string[] months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+        var local = moment.ToOffset(Flt.Domain.SantoDomingoTime.Offset);
+        var hour = local.Hour % 12 == 0 ? 12 : local.Hour % 12;
+        var meridiem = local.Hour < 12 ? "a. m." : "p. m.";
+        return $"{days[(int)local.DayOfWeek]} {local.Day} de {months[local.Month - 1]} de {local.Year} a las {hour}:{local.Minute:D2} {meridiem}";
+    }
+
+    public static string PasswordChangedWhen(DateTimeOffset changedAt)
+        => $"La contraseña de tu cuenta en el panel cambió el {SpanishDateTime(changedAt)}"; // «p. m.» ya termina en punto
+}

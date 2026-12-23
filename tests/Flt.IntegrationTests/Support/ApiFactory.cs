@@ -41,15 +41,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["InitialUsers:DefaultPassword"] = DefaultPassword,
         ["Auth:SigningKey"] = SigningKey,
         ["Auth:SessionCleanup:Enabled"] = "false",
+        ["Emails:Dispatch:Enabled"] = "false",
     };
+
+    private readonly Action<IServiceCollection>? _configureServices;
 
     /// <param name="databaseDown">Simula la base caída: apunta a un archivo que no existe, solo lectura.</param>
     /// <param name="configure">Permite cambiar o quitar valores de configuración (null los quita).</param>
     /// <param name="useTestAuthentication">true: el esquema de prueba (cabecera X-Test-Role). false: el inicio de sesión real.</param>
+    /// <param name="configureServices">Cambia servicios después de los de la API (por ejemplo, el envío de correos por uno falso).</param>
     /// <param name="seedIdentity">Datos de Identity que deben existir antes de que arranque el host (por ejemplo, para las tareas de fondo).</param>
     public ApiFactory(bool databaseDown = false, Action<Dictionary<string, string?>>? configure = null, bool useTestAuthentication = true,
-        Action<FltIdentityDbContext, TestClock>? seedIdentity = null)
+        Action<FltIdentityDbContext, TestClock>? seedIdentity = null, Action<IServiceCollection>? configureServices = null)
     {
+        _configureServices = configureServices;
         _useTestAuthentication = useTestAuthentication;
         configure?.Invoke(_settings);
 
@@ -91,6 +96,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 services.AddAuthentication(TestAuthHandler.SchemeName)
                     .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
             services.AddControllers().AddApplicationPart(typeof(ProbeController).Assembly);
+            _configureServices?.Invoke(services);
         });
     }
 
