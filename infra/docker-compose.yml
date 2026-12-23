@@ -43,6 +43,10 @@ services:
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=${POSTGRES_DB:-flt};Username=${POSTGRES_USER:-flt};Password=${POSTGRES_PASSWORD}
       Database__MigrateOnStartup: "true"
       Cors__Origins__0: ${CORS_ORIGIN:-http://localhost:3000}
+      InitialUsers__Administrator__Email: ${INITIAL_ADMIN_EMAIL:?Define INITIAL_ADMIN_EMAIL en .env}
+      InitialUsers__Technician__Email: ${INITIAL_TECHNICIAN_EMAIL:?Define INITIAL_TECHNICIAN_EMAIL en .env}
+      InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
+      InitialUsers__DefaultPassword: ${INITIAL_DEFAULT_PASSWORD:?Define INITIAL_DEFAULT_PASSWORD en .env}
     ports: ["5080:8080"]
 
 volumes:

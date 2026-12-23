@@ -1,3 +1,4 @@
+using Flt.Api.Authorization;
 using Flt.Application;
 using Flt.Infrastructure;
 using Flt.Infrastructure.Identity;
@@ -11,6 +12,7 @@ var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddFltApplication();
 builder.Services.AddFltInfrastructure(builder.Configuration);
+builder.Services.AddFltAuthorization();
 
 var app = builder.Build();
 
@@ -32,9 +34,14 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
         if (!(await db.Database.GetAppliedMigrationsAsync()).Any())
             throw new InvalidOperationException($"No se aplicó ninguna migración de {db.GetType().Name}. Revisa las versiones de EF Core en Flt.Infrastructure.");
     }
+
+    // USR-05: los usuarios iniciales se crean una sola vez; repetir el proceso no cambia nada.
+    await scope.ServiceProvider.GetRequiredService<InitialUsersSeeder>().SeedAsync();
 }
 
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
