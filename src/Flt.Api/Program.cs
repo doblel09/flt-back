@@ -7,6 +7,7 @@ using Flt.Application;
 using Flt.Infrastructure;
 using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
+using Flt.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -47,6 +48,9 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
         if (!(await db.Database.GetAppliedMigrationsAsync()).Any())
             throw new InvalidOperationException($"No se aplicó ninguna migración de {db.GetType().Name}. Revisa las versiones de EF Core en Flt.Infrastructure.");
     }
+
+    // 007: las marcas iniciales y los registros únicos de ajustes, una sola vez.
+    SettingsSeeder.Seed(scope.ServiceProvider.GetRequiredService<FltDbContext>());
 
     // USR-05: los usuarios iniciales se crean una sola vez; repetir el proceso no cambia nada.
     await scope.ServiceProvider.GetRequiredService<InitialUsersSeeder>().SeedAsync();

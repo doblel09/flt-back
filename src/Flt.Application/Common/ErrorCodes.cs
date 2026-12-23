@@ -19,4 +19,12 @@ public static class ErrorCodes
     public const string InvalidRequest = "SOLICITUD_INVALIDA";
     public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
     public const string InternalError = "ERROR_INTERNO";
+    public const string InvalidRates = "TARIFA_INVALIDA";
+    public const string InvalidBrand = "MARCA_INVALIDA";
+    public const string ReservedBrand = "MARCA_RESERVADA";
+    public const string DuplicateBrand = "MARCA_DUPLICADA";
+    public const string BrandNotFound = "MARCA_NO_ENCONTRADA";
+    public const string InvalidBusiness = "NEGOCIO_INVALIDO";
+    public const string InvalidBankAccount = "CUENTA_INVALIDA";
+    public const string BankAccountNotFound = "CUENTA_NO_ENCONTRADA";
 }

@@ -89,7 +89,7 @@ public class PostgresMigrationsTests : IAsyncLifetime
         Assert.Contains("UserRoles", identityTables);
         Assert.Contains("Sessions", identityTables);
         // En `public` no cae ninguna tabla de Identity: solo el historial y las tablas del negocio.
-        Assert.Equal(["AuditEntries", "OutgoingEmails", "__EFMigrationsHistory"],
+        Assert.Equal(["AuditEntries", "BankAccounts", "Brands", "BusinessProfiles", "OutgoingEmails", "ServiceRates", "__EFMigrationsHistory"],
             await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"));
     }
 }
@@ -146,5 +146,14 @@ public class PostgresStartupTests : IAsyncLifetime
         Assert.Equal(
             [Flt.Domain.Role.Administrator, Flt.Domain.Role.Technician, Flt.Domain.Role.Salesperson],
             users.Select(u => u.Role).Order().ToArray());
+
+        // 007 de punta a punta: con PostgreSQL real, la API sembró las tres marcas y los registros únicos, una sola vez.
+        var brands = await client.GetStringAsync("/v1/brands");
+        Assert.Contains("Kocom", brands);
+        Assert.Contains("Golmar", brands);
+        Assert.Contains("Commax", brands);
+        var flt = scope.ServiceProvider.GetRequiredService<FltDbContext>();
+        Assert.Equal(1, await flt.ServiceRates.CountAsync());
+        Assert.Equal(1, await flt.BusinessProfiles.CountAsync());
     }
 }
