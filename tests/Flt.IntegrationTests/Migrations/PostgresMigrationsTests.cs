@@ -1,0 +1,118 @@
+using Flt.Infrastructure.Identity;
+using Flt.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Testcontainers.PostgreSql;
+
+namespace Flt.IntegrationTests.Migrations;
+
+/// <summary>BAS-02: las migraciones se aplican sobre un PostgreSQL vacío, cada contexto en su schema. Necesita Docker.</summary>
+[Trait("Category", "Postgres")]
+public class PostgresMigrationsTests : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+
+    public Task InitializeAsync() => _postgres.StartAsync();
+
+    public async Task DisposeAsync() => await _postgres.DisposeAsync();
+
+    private FltDbContext NewFltContext() => new(new DbContextOptionsBuilder<FltDbContext>()
+        .UseNpgsql(_postgres.GetConnectionString(), FltDbContext.ConfigureNpgsql).Options);
+
+    private FltIdentityDbContext NewIdentityContext() => new(new DbContextOptionsBuilder<FltIdentityDbContext>()
+        .UseNpgsql(_postgres.GetConnectionString(), FltIdentityDbContext.ConfigureNpgsql).Options);
+
+    private async Task<List<string>> Query(string sql)
+    {
+        await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        var rows = new List<string>();
+        while (await reader.ReadAsync()) rows.Add(reader.GetString(0));
+        return rows;
+    }
+
+    [Fact]
+    public async Task Business_migrations_apply_to_an_empty_database_without_errors()
+    {
+        await using var db = NewFltContext();
+
+        Assert.Empty(await db.Database.GetAppliedMigrationsAsync());
+
+        await db.Database.MigrateAsync();
+
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
+    public async Task Identity_migrations_apply_to_an_empty_database_without_errors()
+    {
+        await using var db = NewIdentityContext();
+
+        await db.Database.MigrateAsync();
+
+        Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
+    public async Task Identity_lives_in_its_own_schema_with_its_own_history()
+    {
+        await using (var identity = NewIdentityContext()) await identity.Database.MigrateAsync();
+        await using (var flt = NewFltContext()) await flt.Database.MigrateAsync();
+
+        Assert.Contains("identity", await Query("SELECT schema_name FROM information_schema.schemata"));
+        Assert.Equal(["identity.__EFMigrationsHistory", "public.__EFMigrationsHistory"],
+            await Query("SELECT table_schema || '.' || table_name FROM information_schema.tables " +
+                        "WHERE table_name = '__EFMigrationsHistory' ORDER BY 1"));
+        // Cada historial guarda solo las migraciones de su contexto.
+        Assert.Single(await Query("SELECT \"MigrationId\" FROM identity.\"__EFMigrationsHistory\""));
+        Assert.Single(await Query("SELECT \"MigrationId\" FROM public.\"__EFMigrationsHistory\""));
+    }
+}
+
+/// <summary>
+/// BAS-02 de punta a punta: la API real, arrancada con PostgreSQL vacío, crea la base sola.
+/// Ojo: este proyecto de pruebas arrastra más paquetes de EF que la API, así que no detecta
+/// ensamblados desalineados. De eso se encarga la guarda de Program.cs (falla si un contexto no tiene
+/// migraciones aplicadas) y se ve en el arranque de los contenedores.
+/// </summary>
+[Trait("Category", "Postgres")]
+public class PostgresStartupTests : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+
+    public Task InitializeAsync() => _postgres.StartAsync();
+
+    public async Task DisposeAsync() => await _postgres.DisposeAsync();
+
+    [Fact]
+    public async Task The_api_applies_both_contexts_migrations_on_startup_and_returns_200()
+    {
+        using var factory = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        {
+            b.UseEnvironment("Testing");
+            b.UseSetting("ConnectionStrings:Flt", _postgres.GetConnectionString());
+            b.UseSetting("Database:MigrateOnStartup", "true");
+        });
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/v1/salud");
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+        using var scope = factory.Services.CreateScope();
+        foreach (var db in new DbContext[]
+                 {
+                     scope.ServiceProvider.GetRequiredService<FltDbContext>(),
+                     scope.ServiceProvider.GetRequiredService<FltIdentityDbContext>(),
+                 })
+        {
+            Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
+            Assert.Empty(await db.Database.GetPendingMigrationsAsync());
+        }
+    }
+}

@@ -41,8 +41,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=${POSTGRES_DB:-flt};Username=${POSTGRES_USER:-flt};Password=${POSTGRES_PASSWORD}
-      Database__MigrarAlIniciar: "true"
-      Cors__Origenes__0: ${CORS_ORIGEN:-http://localhost:3000}
+      Database__MigrateOnStartup: "true"
+      Cors__Origins__0: ${CORS_ORIGIN:-http://localhost:3000}
     ports: ["5080:8080"]
 
 volumes:

@@ -1,8 +1,8 @@
-using Flt.Application.Comun;
-using Flt.Application.Salud;
-using Flt.Infrastructure.Identidad;
-using Flt.Infrastructure.Persistencia;
-using Flt.Infrastructure.Tiempo;
+using Flt.Application.Common;
+using Flt.Application.Health;
+using Flt.Infrastructure.Clock;
+using Flt.Infrastructure.Identity;
+using Flt.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,11 +16,11 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("Flt")
             ?? throw new InvalidOperationException("Falta la cadena de conexión ConnectionStrings:Flt.");
 
-        services.AddDbContext<FltDbContext>(o => o.UseNpgsql(connectionString, FltDbContext.ConfigurarNpgsql));
-        services.AddDbContext<FltIdentityDbContext>(o => o.UseNpgsql(connectionString, FltIdentityDbContext.ConfigurarNpgsql));
+        services.AddDbContext<FltDbContext>(o => o.UseNpgsql(connectionString, FltDbContext.ConfigureNpgsql));
+        services.AddDbContext<FltIdentityDbContext>(o => o.UseNpgsql(connectionString, FltIdentityDbContext.ConfigureNpgsql));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClock, SystemClock>();
-        services.AddScoped<IBaseDatosSonda, BaseDatosSonda>();
+        services.AddScoped<IDatabaseProbe, DatabaseProbe>();
         return services;
     }
 }
