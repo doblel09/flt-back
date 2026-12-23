@@ -30,7 +30,7 @@ public sealed class AgendaService(
         if (quote.Status != nameof(VisitQuoteStatus.Covered)) return new SlotsDto(quote.Status, EmptyDays());
 
         var rates = await settings.GetRatesAsync(cancellationToken);
-        var plan = await PlanAsync(area, new GeoPoint(request.Latitude!.Value, request.Longitude!.Value), rates, null, cancellationToken);
+        var plan = await PlanAsync(area, new GeoPoint(request.Latitude!.Value, request.Longitude!.Value), rates, null, null, cancellationToken);
         return plan is null ? new SlotsDto(nameof(VisitQuoteStatus.Unavailable), EmptyDays()) : new SlotsDto(quote.Status, ToDtos(plan));
     }
 
@@ -48,7 +48,7 @@ public sealed class AgendaService(
         if (request.ReplaceHoldId is { } replaceId && await store.FindHoldAsync(replaceId, cancellationToken) is { } old)
             store.RemoveHold(old);
 
-        var plan = await PlanAsync(area, point, rates, request.ReplaceHoldId, cancellationToken);
+        var plan = await PlanAsync(area, point, rates, request.ReplaceHoldId, null, cancellationToken);
         var day = plan?.FirstOrDefault(d => d.Date == date);
         if (plan is null || day is null || !day.Starts.Contains(minute)) throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan));
 
@@ -87,7 +87,7 @@ public sealed class AgendaService(
             // BOT-07: el apartado venció; la hora sigue siendo del cliente solo si nadie la tomó y sigue publicada.
             var rates = await settings.GetRatesAsync(cancellationToken);
             store.RemoveHold(hold);
-            var plan = await PlanAsync(area, point, rates, hold.Id, cancellationToken);
+            var plan = await PlanAsync(area, point, rates, hold.Id, null, cancellationToken);
             var day = plan?.FirstOrDefault(d => d.Date == date);
             if (plan is null || day is null || !day.Starts.Contains(minute)) throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan));
             travelBefore = TravelBefore(day, minute);
@@ -102,6 +102,32 @@ public sealed class AgendaService(
         await store.SaveAsync(cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return new AppointmentDto(appointment.Id, Format(date), Format(minute), Format(minute + SlotPlanner.VisitDurationMinutes), appointment.Status.ToString());
+    }
+
+    public async Task<AppointmentDto> ProposeAsync(Guid orderId, string? date, string? start, CancellationToken cancellationToken)
+    {
+        var (day, minute) = ParseSlot(date, start);
+        var found = await store.FindAppointmentByOrderAsync(orderId, cancellationToken)
+            ?? throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.NoAppointment, "Esta orden no tiene una cita.");
+
+        await using var scope = await store.BeginExclusiveAsync(found.Area, cancellationToken);
+        var appointment = await store.FindAppointmentByOrderAsync(orderId, cancellationToken);
+        if (appointment is null || appointment.Status != AppointmentStatus.Pending)
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Solo se propone otra hora en una cita pendiente.");
+
+        var rates = await settings.GetRatesAsync(cancellationToken);
+        var point = new GeoPoint(appointment.Latitude, appointment.Longitude);
+        var plan = await PlanAsync(appointment.Area, point, rates, null, appointment.Id, cancellationToken);
+        var planDay = plan?.FirstOrDefault(d => d.Date == day);
+        var current = LocalTime.FromUtc(appointment.StartUtc);
+        if (plan is null || planDay is null || !planDay.Starts.Contains(minute) || (current.Day == day && current.Minute == minute))
+            throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan));
+
+        var startUtc = LocalTime.ToUtc(day, minute);
+        appointment.Propose(startUtc, LocalTime.ToUtc(day, minute + SlotPlanner.VisitDurationMinutes), TravelBefore(planDay, minute), clock.UtcNow.UtcDateTime);
+        await SaveOrUnavailableAsync(plan, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return new AppointmentDto(appointment.Id, Format(day), Format(minute), Format(minute + SlotPlanner.VisitDurationMinutes), appointment.Status.ToString());
     }
 
     public async Task<AgendaDto> GetAgendaAsync(Area area, string? from, CancellationToken cancellationToken)
@@ -135,7 +161,7 @@ public sealed class AgendaService(
     /// Las horas posibles de cada día de la ventana para un punto (CIT-01 a CIT-03). Null si no se pudo medir un viaje:
     /// ofrecer una hora sin saber si se llega sería prometer lo que no se sabe.
     /// </summary>
-    private async Task<IReadOnlyList<PlanDay>?> PlanAsync(Area area, GeoPoint point, ServiceRates rates, Guid? ignoreHoldId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<PlanDay>?> PlanAsync(Area area, GeoPoint point, ServiceRates rates, Guid? ignoreHoldId, Guid? ignoreAppointmentId, CancellationToken cancellationToken)
     {
         var now = clock.UtcNow.UtcDateTime;
         var window = AvailabilityRules.Window(Today);
@@ -143,7 +169,7 @@ public sealed class AgendaService(
         var toUtc = LocalTime.ToUtc(window[^1].AddDays(1), 0);
 
         var blocks = await availability.ListAsync(area, window[0], window[^1], cancellationToken);
-        var appointments = await store.ListActiveAppointmentsAsync(area, fromUtc, toUtc, cancellationToken);
+        var appointments = (await store.ListActiveAppointmentsAsync(area, fromUtc, toUtc, cancellationToken)).Where(a => a.Id != ignoreAppointmentId).ToList();
         var holds = (await store.ListActiveHoldsAsync(area, fromUtc, toUtc, now, cancellationToken)).Where(h => h.Id != ignoreHoldId);
 
         var busyByDay = appointments.Select(a => (a.StartUtc, a.EndUtc, a.Latitude, a.Longitude))

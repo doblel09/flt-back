@@ -1,0 +1,22 @@
+@* «Tu cita»: aprobada, rechazada u otra hora propuesta (mismo diseño que correo-orden-recibida). *@
+<EmailLayout Subject="@EmailContent.AppointmentUpdatedSubject(Model.Kind)" Preheader="@EmailContent.AppointmentUpdatedPreheader" Title="@EmailContent.AppointmentUpdatedSubject(Model.Kind)">
+    <EmailGreeting Name="@Model.Name" />
+    <EmailRow Bottom="20">@EmailContent.AppointmentUpdatedIntro(Model.Kind)</EmailRow>
+    <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
+    @if (Model.RequestedAppointment is not null)
+    {
+        <EmailDetail Label="Hora que pediste" Value="@Model.RequestedAppointment" />
+    }
+    <EmailDetail Label="@(Model.Kind == "Proposed" ? "Hora propuesta" : "Cita")" Value="@Model.Appointment" Strong="true" />
+    @if (Model.Reason is not null)
+    {
+        <EmailDetail Label="Motivo" Value="@Model.Reason" />
+    }
+    <EmailRow Bottom="12"> </EmailRow>
+    <EmailButton Url="@Model.OrderLink" Label="@EmailContent.AppointmentUpdatedButton(Model.Kind)" />
+    <EmailRow Bottom="32"> </EmailRow>
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public AppointmentUpdatedModel Model { get; set; } = default!;
+}

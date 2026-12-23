@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Flt.Infrastructure.Agenda;
 
-public sealed class AgendaStore(FltDbContext db) : IAgendaStore
+public sealed class AgendaStore(FltDbContext db, Flt.Application.Common.IClock clock) : IAgendaStore
 {
     public async Task<IExclusiveScope> BeginExclusiveAsync(Area area, CancellationToken cancellationToken)
     {
@@ -24,10 +24,18 @@ public sealed class AgendaStore(FltDbContext db) : IAgendaStore
     }
 
     public async Task<IReadOnlyList<Appointment>> ListActiveAppointmentsAsync(Area area, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken)
-        => await db.Appointments
+    {
+        // Una hora propuesta solo se aparta hasta que vence (CIT-08).
+        var now = clock.UtcNow.UtcDateTime;
+        return await db.Appointments
             .Where(a => a.Area == area && a.StartUtc >= fromUtc && a.StartUtc < toUtc
-                        && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Approved))
+                        && (a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Approved
+                            || (a.Status == AppointmentStatus.Proposed && a.ProposalExpiresAtUtc > now)))
             .OrderBy(a => a.StartUtc).ToListAsync(cancellationToken);
+    }
+
+    public Task<Appointment?> FindAppointmentByOrderAsync(Guid orderId, CancellationToken cancellationToken)
+        => db.Appointments.FirstOrDefaultAsync(a => a.OrderId == orderId, cancellationToken);
 
     public async Task<IReadOnlyList<SlotHold>> ListActiveHoldsAsync(Area area, DateTime fromUtc, DateTime toUtc, DateTime nowUtc, CancellationToken cancellationToken)
         => await db.SlotHolds

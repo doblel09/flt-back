@@ -46,6 +46,8 @@ public interface IFileStore
 
     Task<IReadOnlyList<StoredFile>> ListByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<StoredFile>> ListByOwnerAsync(string ownerKind, Guid ownerId, CancellationToken cancellationToken);
+
     void Remove(StoredFile file);
 
     Task SaveAsync(CancellationToken cancellationToken);

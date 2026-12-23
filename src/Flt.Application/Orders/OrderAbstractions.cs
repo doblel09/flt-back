@@ -18,6 +18,22 @@ public interface IOrderStore
 
     Task<Order?> FindOrderByTrackingCodeAsync(string trackingCode, CancellationToken cancellationToken);
 
+    Task<Order?> FindOrderForUpdateAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<Order?> FindOrderByTrackingCodeForUpdateAsync(string trackingCode, CancellationToken cancellationToken);
+
+    Task<Appointment?> FindAppointmentForUpdateAsync(Guid orderId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<OrderListRow>> ListOrdersAsync(OrderStatus? status, CancellationToken cancellationToken);
+
+    void AddNote(OrderNote note);
+
+    Task<IReadOnlyList<OrderNote>> ListNotesAsync(Guid orderId, CancellationToken cancellationToken);
+
+    void AddPayment(Payment payment);
+
+    Task<IReadOnlyList<Payment>> ListPaymentsAsync(Guid orderId, CancellationToken cancellationToken);
+
     Task<Order?> FindOrderAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Customer?> FindCustomerAsync(Guid id, CancellationToken cancellationToken);
@@ -27,6 +43,35 @@ public interface IOrderStore
     Task<Appointment?> FindAppointmentAsync(Guid orderId, CancellationToken cancellationToken);
 
     Task SaveAsync(CancellationToken cancellationToken);
+}
+
+public sealed record OrderListRow(Order Order, Customer Customer, Appointment? Appointment);
+
+public interface IOrderManagementService
+{
+    Task<IReadOnlyList<OrderListItemDto>> ListAsync(string? status, CancellationToken cancellationToken);
+
+    Task<OrderDetailDto> GetAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>CIT-07: aprueba la cita pendiente y avisa al cliente.</summary>
+    Task<OrderDetailDto> ApproveAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>CIT-07: rechaza con motivo; la hora queda libre y el cliente recibe un correo.</summary>
+    Task<OrderDetailDto> RejectAsync(Guid id, RejectAppointmentRequest request, CancellationToken cancellationToken);
+
+    /// <summary>CIT-07, CIT-08: propone otra hora, apartada 24 horas.</summary>
+    Task<OrderDetailDto> ProposeAsync(Guid id, ProposeAppointmentRequest request, CancellationToken cancellationToken);
+
+    Task<OrderDetailDto> AddNoteAsync(Guid id, AddNoteRequest request, CancellationToken cancellationToken);
+
+    /// <summary>REP-04: la visita se hizo; con notas internas y sin pedir un precio de reparación.</summary>
+    Task<OrderDetailDto> EvaluateAsync(Guid id, EvaluateVisitRequest request, CancellationToken cancellationToken);
+
+    /// <summary>REP-05: registra el pago recibido.</summary>
+    Task<OrderDetailDto> RegisterPaymentAsync(Guid id, RegisterPaymentRequest request, CancellationToken cancellationToken);
+
+    /// <summary>REP-05: cierra la orden si ya tiene su pago.</summary>
+    Task<OrderDetailDto> CloseAsync(Guid id, CancellationToken cancellationToken);
 }
 
 public interface IRepairService
@@ -39,6 +84,12 @@ public interface ITrackingService
 {
     /// <summary>La orden de ese enlace privado. Si el código no existe, no se da ninguna pista (SEG-01).</summary>
     Task<TrackingDto> GetAsync(string trackingCode, CancellationToken cancellationToken);
+
+    /// <summary>CIT-08: el cliente acepta o rechaza la hora propuesta.</summary>
+    Task<TrackingDto> RespondAsync(string trackingCode, ProposalResponseRequest request, CancellationToken cancellationToken);
+
+    /// <summary>CIT-09: el cliente cancela hasta 6 horas antes; después, WhatsApp.</summary>
+    Task<TrackingDto> CancelAppointmentAsync(string trackingCode, CancellationToken cancellationToken);
 }
 
 /// <summary>Los textos de una orden que comparten la pantalla y los correos.</summary>

@@ -2,7 +2,7 @@ namespace Flt.Domain.Orders;
 
 public enum OrderType { Repair }
 
-public enum OrderStatus { Pending }
+public enum OrderStatus { Pending, Confirmed, Evaluated, Closed, Cancelled }
 
 /// <summary>Por dónde llegó la orden.</summary>
 public enum OrderChannel { Web, Chatbot }
@@ -79,6 +79,22 @@ public sealed class Order
 
     public DateTime CreatedAtUtc { get; private set; }
 
+    /// <summary>La cita se aprobó (o el cliente aceptó otra hora).</summary>
+    public void Confirm() => Status = Status == OrderStatus.Pending ? OrderStatus.Confirmed : throw new InvalidOperationException("Solo se confirma una orden pendiente.");
+
+    /// <summary>REP-04: la visita se hizo. No hay cotización en la aplicación.</summary>
+    public void Evaluate() => Status = Status == OrderStatus.Confirmed ? OrderStatus.Evaluated : throw new InvalidOperationException("Solo se evalúa una orden confirmada.");
+
+    /// <summary>REP-05: solo se cierra una orden evaluada y con el cobro registrado.</summary>
+    public void Close(bool paymentRegistered)
+    {
+        if (Status != OrderStatus.Evaluated) throw new InvalidOperationException("Solo se cierra una orden evaluada.");
+        if (!paymentRegistered) throw new InvalidOperationException("Falta registrar el pago.");
+        Status = OrderStatus.Closed;
+    }
+
+    public void Cancel() => Status = Status is OrderStatus.Pending or OrderStatus.Confirmed ? OrderStatus.Cancelled : throw new InvalidOperationException("La orden ya no se puede cancelar.");
+
     public static Order CreateRepair(
         Guid id, int number, OrderChannel channel, Guid customerId, string address, string city, string? reference, double latitude, double longitude,
         decimal? distanceKm, decimal? baseFee, decimal? distanceFee, decimal? total, PaymentMethod paymentMethod, string termsVersion, string trackingCode, DateTime nowUtc)
@@ -122,4 +138,53 @@ public sealed class RepairRequest
             Id = Guid.NewGuid(), OrderId = orderId, BrandId = brandId, BrandName = brandName, Model = model,
             Symptoms = string.Join(',', symptoms), Description = description, PropertyType = propertyType,
         };
+}
+
+/// <summary>Una nota del equipo sobre la orden. Interna: nunca sale en el seguimiento del cliente (REP-04).</summary>
+public sealed class OrderNote
+{
+    // Para EF Core.
+    private OrderNote() { }
+
+    public const int MaxLength = 1000;
+
+    public Guid Id { get; private set; }
+    public Guid OrderId { get; private set; }
+    public string Text { get; private set; } = "";
+
+    /// <summary>Quién la escribió, con el nombre tal como era entonces.</summary>
+    public Guid? AuthorId { get; private set; }
+    public string AuthorName { get; private set; } = "";
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public static string? Clean(string? text)
+    {
+        var value = text?.Trim();
+        return string.IsNullOrEmpty(value) || value.Length > MaxLength ? null : value;
+    }
+
+    public static OrderNote Create(Guid orderId, string text, Guid? authorId, string authorName, DateTime nowUtc)
+        => new() { Id = Guid.NewGuid(), OrderId = orderId, Text = text, AuthorId = authorId, AuthorName = authorName, CreatedAtUtc = nowUtc };
+}
+
+/// <summary>El cobro de una orden (REP-05). El efectivo se registra al recibirlo; verificar comprobantes llega con 026.</summary>
+public sealed class Payment
+{
+    // Para EF Core.
+    private Payment() { }
+
+    public Guid Id { get; private set; }
+    public Guid OrderId { get; private set; }
+
+    /// <summary>En pesos dominicanos.</summary>
+    public decimal Amount { get; private set; }
+    public PaymentMethod Method { get; private set; }
+    public Guid? RegisteredById { get; private set; }
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public static Payment Create(Guid orderId, decimal amount, PaymentMethod method, Guid? registeredById, DateTime nowUtc)
+    {
+        if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
+        return new Payment { Id = Guid.NewGuid(), OrderId = orderId, Amount = amount, Method = method, RegisteredById = registeredById, CreatedAtUtc = nowUtc };
+    }
 }

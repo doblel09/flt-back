@@ -68,6 +68,38 @@ public sealed record OrderReceivedModel : IEmailModel
     }
 }
 
+/// <summary>«Tu cita»: avisa al cliente que el negocio aprobó, rechazó o propuso otra hora (CIT-07).</summary>
+public sealed record AppointmentUpdatedModel : IEmailModel
+{
+    public string? Name { get; init; }
+
+    public required string OrderNumber { get; init; }
+
+    /// <summary>Approved, Rejected o Proposed.</summary>
+    public required string Kind { get; init; }
+
+    /// <summary>La hora de la cita (o la propuesta): «Jueves 24, 2:00 p. m.».</summary>
+    public required string Appointment { get; init; }
+
+    /// <summary>En una propuesta, la hora que se pidió y no podemos atender.</summary>
+    public string? RequestedAppointment { get; init; }
+
+    /// <summary>El motivo, si se rechazó.</summary>
+    public string? Reason { get; init; }
+
+    public required string OrderLink { get; init; }
+
+    public IReadOnlyList<string> MissingFields()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(OrderNumber)) missing.Add(nameof(OrderNumber));
+        if (string.IsNullOrWhiteSpace(Kind)) missing.Add(nameof(Kind));
+        if (string.IsNullOrWhiteSpace(Appointment)) missing.Add(nameof(Appointment));
+        if (string.IsNullOrWhiteSpace(OrderLink)) missing.Add(nameof(OrderLink));
+        return missing;
+    }
+}
+
 /// <summary>«Nueva solicitud»: avisa al técnico para que apruebe la cita o coordine una orden sin cita.</summary>
 public sealed record NewOrderModel : IEmailModel
 {

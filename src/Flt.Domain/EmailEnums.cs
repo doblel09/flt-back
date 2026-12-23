@@ -7,6 +7,7 @@ public enum EmailTemplate
     PasswordChanged,
     OrderReceived,
     NewOrder,
+    AppointmentUpdated,
 }
 
 public enum EmailStatus

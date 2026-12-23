@@ -16,4 +16,22 @@ public sealed class TrackingController(ITrackingService tracking) : ControllerBa
         Response.Headers.CacheControl = "no-store"; // es privado: nada de cachés compartidas
         return Ok(await tracking.GetAsync(code, cancellationToken));
     }
+
+    [HttpPost("v1/tracking/{code}/response")]
+    [AllowAnonymous]
+    [ProducesResponseType<TrackingDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Respond(string code, ProposalResponseRequest request, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await tracking.RespondAsync(code, request, cancellationToken));
+    }
+
+    [HttpDelete("v1/tracking/{code}/appointment")]
+    [AllowAnonymous]
+    [ProducesResponseType<TrackingDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> CancelAppointment(string code, CancellationToken cancellationToken)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Ok(await tracking.CancelAppointmentAsync(code, cancellationToken));
+    }
 }

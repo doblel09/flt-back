@@ -49,6 +49,36 @@ public sealed class OrderReceivedModelProvider(IOrderStore orders, WebOptions we
     }
 }
 
+/// <summary>«Tu cita»: dice lo que pasó con la cita según su estado al enviar (aprobada, rechazada o con otra hora).</summary>
+public sealed class AppointmentUpdatedModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
+{
+    public EmailTemplate Template => EmailTemplate.AppointmentUpdated;
+
+    public async Task<IEmailModel> BuildAsync(OutgoingEmail email, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
+        var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
+        var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken) ?? throw new InvalidOperationException("La orden no tiene cita.");
+
+        var kind = appointment.Status switch
+        {
+            Flt.Domain.Agenda.AppointmentStatus.Rejected => "Rejected",
+            Flt.Domain.Agenda.AppointmentStatus.Proposed => "Proposed",
+            _ => "Approved",
+        };
+        return new AppointmentUpdatedModel
+        {
+            Name = customer.Name.Split(' ')[0],
+            OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+            Kind = kind,
+            Appointment = OrderTexts.AppointmentText(appointment.StartUtc),
+            RequestedAppointment = kind == "Proposed" && appointment.RequestedStartUtc is { } requested ? OrderTexts.AppointmentText(requested) : null,
+            Reason = kind == "Rejected" ? appointment.RejectionReason : null,
+            OrderLink = $"{web.Root}/mi-orden/{order.TrackingCode}",
+        };
+    }
+}
+
 /// <summary>«Nueva solicitud» para el técnico.</summary>
 public sealed class NewOrderModelProvider(IOrderStore orders, WebOptions web) : IEmailModelProvider
 {

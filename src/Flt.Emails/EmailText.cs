@@ -36,6 +36,19 @@ internal static class EmailText
         $"{EmailContent.OrderReceivedButton}:\n{model.OrderLink}",
         EmailContent.OrderReceivedCancelNote(model.Appointment is not null));
 
+    public static string AppointmentUpdated(AppointmentUpdatedModel model) => Compose(
+        EmailContent.AppointmentUpdatedSubject(model.Kind),
+        EmailContent.Greeting(model.Name),
+        EmailContent.AppointmentUpdatedIntro(model.Kind),
+        string.Join("\n", new[]
+        {
+            $"Orden: {model.OrderNumber}",
+            model.RequestedAppointment is null ? "" : $"Hora que pediste: {model.RequestedAppointment}",
+            $"{(model.Kind == "Proposed" ? "Hora propuesta" : "Cita")}: {model.Appointment}",
+            model.Reason is null ? "" : $"Motivo: {model.Reason}",
+        }.Where(l => l.Length > 0)),
+        $"{EmailContent.AppointmentUpdatedButton(model.Kind)}:\n{model.OrderLink}");
+
     public static string NewOrder(NewOrderModel model) => Compose(
         EmailContent.NewOrderSubject(model.OrderNumber),
         EmailContent.NewOrderIntro(model.Appointment is not null),

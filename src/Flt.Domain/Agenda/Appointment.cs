@@ -1,6 +1,6 @@
 namespace Flt.Domain.Agenda;
 
-public enum AppointmentStatus { Pending, Approved, Rejected, Cancelled }
+public enum AppointmentStatus { Pending, Approved, Rejected, Cancelled, Proposed }
 
 /// <summary>
 /// Una cita de visita. Nace Pendiente y ocupa su hora desde que se crea (CIT-06); rechazada o cancelada la libera.
@@ -25,15 +25,42 @@ public sealed class Appointment
 
     public AppointmentStatus Status { get; private set; }
 
-    /// <summary>La hora que propone el negocio en lugar de la pedida (014).</summary>
-    public DateTime? ProposedStartUtc { get; private set; }
+    /// <summary>La hora que pidió el cliente, mientras el negocio le propone otra (CIT-08).</summary>
+    public DateTime? RequestedStartUtc { get; private set; }
+
+    /// <summary>Hasta cuándo se aparta la hora propuesta; pasada, se libera (CIT-08).</summary>
+    public DateTime? ProposalExpiresAtUtc { get; private set; }
+
+    /// <summary>Por qué el negocio rechazó la cita (CIT-07).</summary>
+    public string? RejectionReason { get; private set; }
+
+    public const int MaxReasonLength = 300;
+
+    /// <summary>Horas que el negocio aparta una hora propuesta.</summary>
+    public const int ProposalHours = 24;
+
+    /// <summary>El cliente cancela hasta estas horas antes de la cita (CIT-09).</summary>
+    public const int CancellationHours = 6;
 
     /// <summary>La orden a la que pertenece; vacía hasta que 012 la cree.</summary>
     public Guid? OrderId { get; private set; }
 
     public DateTime CreatedAtUtc { get; private set; }
 
-    public bool OccupiesSlot => Status is AppointmentStatus.Pending or AppointmentStatus.Approved;
+    public bool OccupiesSlot => Status is AppointmentStatus.Pending or AppointmentStatus.Approved or AppointmentStatus.Proposed;
+
+    /// <summary>Ocupa su hora ahora: una propuesta vencida ya no la aparta.</summary>
+    public bool OccupiesSlotAt(DateTime nowUtc) => Status switch
+    {
+        AppointmentStatus.Pending or AppointmentStatus.Approved => true,
+        AppointmentStatus.Proposed => ProposalExpiresAtUtc > nowUtc,
+        _ => false,
+    };
+
+    public bool IsProposalExpired(DateTime nowUtc) => Status == AppointmentStatus.Proposed && ProposalExpiresAtUtc <= nowUtc;
+
+    /// <summary>CIT-09: el cliente cancela si faltan al menos 6 horas; con 5 h 59 min ya no.</summary>
+    public bool CanBeCancelledByCustomer(DateTime nowUtc) => Status is AppointmentStatus.Pending or AppointmentStatus.Approved && StartUtc - nowUtc >= TimeSpan.FromHours(CancellationHours);
 
     public static Appointment Create(Area area, DateTime startUtc, DateTime endUtc, double latitude, double longitude, int? travelMinutesBefore, DateTime nowUtc, Guid? orderId = null)
     {
@@ -47,9 +74,50 @@ public sealed class Appointment
 
     public void Approve() => Status = Status == AppointmentStatus.Pending ? AppointmentStatus.Approved : throw new InvalidOperationException("Solo se aprueba una cita pendiente.");
 
-    public void Reject() => Status = Status == AppointmentStatus.Pending ? AppointmentStatus.Rejected : throw new InvalidOperationException("Solo se rechaza una cita pendiente.");
+    public void Reject() => Reject(null);
+
+    public void Reject(string? reason)
+    {
+        if (Status != AppointmentStatus.Pending) throw new InvalidOperationException("Solo se rechaza una cita pendiente.");
+        Status = AppointmentStatus.Rejected;
+        RejectionReason = reason;
+    }
+
+    /// <summary>CIT-08: el negocio propone otra hora; esa hora queda apartada 24 horas para el cliente.</summary>
+    public void Propose(DateTime startUtc, DateTime endUtc, int? travelMinutesBefore, DateTime nowUtc)
+    {
+        if (Status != AppointmentStatus.Pending) throw new InvalidOperationException("Solo se propone otra hora en una cita pendiente.");
+        if (endUtc <= startUtc) throw new ArgumentException("La cita debe terminar después de empezar.");
+        RequestedStartUtc = StartUtc;
+        StartUtc = startUtc;
+        EndUtc = endUtc;
+        TravelMinutesBefore = travelMinutesBefore;
+        ProposalExpiresAtUtc = nowUtc.AddHours(ProposalHours);
+        Status = AppointmentStatus.Proposed;
+    }
+
+    /// <summary>El cliente acepta la hora propuesta: la cita queda aprobada.</summary>
+    public void AcceptProposal(DateTime nowUtc)
+    {
+        if (Status != AppointmentStatus.Proposed || IsProposalExpired(nowUtc)) throw new InvalidOperationException("La hora propuesta ya no está disponible.");
+        Status = AppointmentStatus.Approved;
+        ProposalExpiresAtUtc = null;
+    }
+
+    /// <summary>El cliente rechaza la hora propuesta: se libera.</summary>
+    public void DeclineProposal()
+    {
+        if (Status != AppointmentStatus.Proposed) throw new InvalidOperationException("No hay una hora propuesta.");
+        Status = AppointmentStatus.Cancelled;
+    }
 
     public void Cancel() => Status = OccupiesSlot ? AppointmentStatus.Cancelled : throw new InvalidOperationException("La cita ya no está activa.");
+
+    public static string? CleanReason(string? reason)
+    {
+        var text = reason?.Trim();
+        return string.IsNullOrEmpty(text) || text.Length > MaxReasonLength ? null : text;
+    }
 }
 
 /// <summary>Una hora apartada por 10 minutos mientras el cliente completa la orden (CIT-04).</summary>

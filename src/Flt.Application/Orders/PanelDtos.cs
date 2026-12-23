@@ -1,0 +1,36 @@
+using Flt.Application.Agenda;
+
+namespace Flt.Application.Orders;
+
+/// <summary>Una fila de la lista de órdenes del panel (diseño panel-ordenes).</summary>
+public sealed record OrderListItemDto(
+    Guid Id, string Number, string Customer, string Type, string Status, decimal? Total, string? AppointmentStart, string? AppointmentStatus);
+
+public sealed record PanelCustomerDto(string Name, string Phone, string Email);
+
+public sealed record PanelAppointmentDto(
+    Guid Id, string Date, string Start, string End, string Status, string? Reason, DateTime? ProposalExpiresAt, string? RequestedDate, string? RequestedStart);
+
+public sealed record NoteDto(Guid Id, string Text, string Author, DateTime CreatedAt);
+
+public sealed record PaymentDto(Guid Id, decimal Amount, string Method, DateTime CreatedAt);
+
+/// <summary>El detalle de la orden para el equipo (diseño panel-orden-detalle). Aquí sí van las notas internas y los datos del cliente.</summary>
+public sealed record OrderDetailDto(
+    Guid Id, string Number, string Status, string Service, string Brand, string? Model, IReadOnlyList<string> Symptoms, string? Description, string PropertyType,
+    PanelCustomerDto Customer, string Address, string City, string? Reference, double Latitude, double Longitude,
+    decimal? DistanceKm, decimal? BaseFee, decimal? DistanceFee, decimal? Total, string PaymentMethod,
+    PanelAppointmentDto? Appointment, IReadOnlyList<string> PhotoUrls, IReadOnlyList<NoteDto> Notes, IReadOnlyList<PaymentDto> Payments, DateTime CreatedAt);
+
+public sealed record RejectAppointmentRequest(string? Reason);
+
+public sealed record ProposeAppointmentRequest(string? Date, string? Start);
+
+public sealed record AddNoteRequest(string? Text);
+
+public sealed record EvaluateVisitRequest(string? Note);
+
+public sealed record RegisterPaymentRequest(decimal? Amount, string? Method);
+
+/// <summary>La respuesta del cliente a la hora propuesta.</summary>
+public sealed record ProposalResponseRequest(bool? Accept);

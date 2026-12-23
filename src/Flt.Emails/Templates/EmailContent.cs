@@ -31,6 +31,24 @@ public static class EmailContent
     public static string OrderReceivedCancelNote(bool hasAppointment)
         => hasAppointment ? "Puedes cancelar desde ese enlace hasta 6 horas antes de la cita." : "Desde ese enlace puedes ver el estado de tu orden.";
 
+    public static string AppointmentUpdatedSubject(string kind) => kind switch
+    {
+        "Approved" => "Tu cita está aprobada",
+        "Rejected" => "No podemos atender tu cita",
+        _ => "Te proponemos otra hora",
+    };
+
+    public const string AppointmentUpdatedPreheader = "Hay novedades sobre tu cita.";
+
+    public static string AppointmentUpdatedIntro(string kind) => kind switch
+    {
+        "Approved" => "Aprobamos tu cita. Te esperamos.",
+        "Rejected" => "No podemos atender la hora que pediste.",
+        _ => "No podemos llegar a la hora que pediste. ¿Te sirve esta otra? La apartamos para ti durante 24 horas.",
+    };
+
+    public static string AppointmentUpdatedButton(string kind) => kind == "Proposed" ? "Responder" : "Ver mi orden";
+
     public static string NewOrderSubject(string number) => $"Nueva solicitud {number}";
     public const string NewOrderPreheader = "Llegó una solicitud de reparación.";
     public const string NewOrderButton = "Abrir el panel";

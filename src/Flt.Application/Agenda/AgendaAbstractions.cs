@@ -29,6 +29,9 @@ public interface IAgendaStore
 
     void AddAppointment(Appointment appointment);
 
+    /// <summary>La cita de la orden, para cambiarla.</summary>
+    Task<Appointment?> FindAppointmentByOrderAsync(Guid orderId, CancellationToken cancellationToken);
+
     /// <summary>Los cambios de la cita y del apartado se guardan juntos.</summary>
     Task SaveAsync(CancellationToken cancellationToken);
 }
@@ -46,6 +49,9 @@ public interface IAgendaService
     /// HORA_NO_DISPONIBLE y otras horas (BOT-07). Lo usa la solicitud de reparación (012).
     /// </summary>
     Task<AppointmentDto> ConfirmHoldAsync(Guid holdId, Guid? orderId, CancellationToken cancellationToken);
+
+    /// <summary>CIT-08: mueve la cita pendiente a otra hora de las ofrecidas y la aparta 24 horas para el cliente.</summary>
+    Task<AppointmentDto> ProposeAsync(Guid orderId, string? date, string? start, CancellationToken cancellationToken);
 
     Task<AgendaDto> GetAgendaAsync(Area area, string? from, CancellationToken cancellationToken);
 }

@@ -1,29 +1,116 @@
 using System.Net;
 using Flt.Application.Common;
+using Flt.Application.Emails;
+using Flt.Application.Settings;
 using Flt.Domain.Agenda;
+using Flt.Domain.Orders;
+using Microsoft.Extensions.Logging;
 
 namespace Flt.Application.Orders;
 
-public sealed class TrackingService(IOrderStore orders) : ITrackingService
+public sealed class TrackingService(IOrderStore orders, ISettingsStore settings, IClock clock, ILogger<TrackingService> logger) : ITrackingService
 {
     public async Task<TrackingDto> GetAsync(string trackingCode, CancellationToken cancellationToken)
     {
-        var order = string.IsNullOrWhiteSpace(trackingCode) || trackingCode.Length > 64 ? null : await orders.FindOrderByTrackingCodeAsync(trackingCode, cancellationToken);
-        if (order is null) throw NotFound();
+        var order = await FindAsync(trackingCode, false, cancellationToken);
+        return await ToDtoAsync(order, await orders.FindAppointmentAsync(order.Id, cancellationToken), cancellationToken);
+    }
 
+    public async Task<TrackingDto> RespondAsync(string trackingCode, ProposalResponseRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Accept is null) throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRequest, "Indica si aceptas la hora propuesta.", new { fields = new[] { "accept" } });
+        var order = await FindAsync(trackingCode, true, cancellationToken);
+        var appointment = await orders.FindAppointmentForUpdateAsync(order.Id, cancellationToken);
+        var now = clock.UtcNow.UtcDateTime;
+        if (appointment is null || appointment.Status != AppointmentStatus.Proposed)
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.NoProposal, "No hay una hora propuesta para responder.");
+        if (appointment.IsProposalExpired(now))
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.ProposalExpired, "La hora propuesta ya venció. Escríbenos por WhatsApp para coordinar otra.", new { whatsApp = await WhatsAppAsync(cancellationToken) });
+
+        if (request.Accept.Value)
+        {
+            appointment.AcceptProposal(now);
+            order.Confirm();
+        }
+        else
+        {
+            appointment.DeclineProposal();
+            order.Cancel();
+        }
+
+        await orders.SaveAsync(cancellationToken);
+        return await ToDtoAsync(order, appointment, cancellationToken);
+    }
+
+    public async Task<TrackingDto> CancelAppointmentAsync(string trackingCode, CancellationToken cancellationToken)
+    {
+        var order = await FindAsync(trackingCode, true, cancellationToken);
+        var appointment = await orders.FindAppointmentForUpdateAsync(order.Id, cancellationToken);
+        var now = clock.UtcNow.UtcDateTime;
+        if (appointment is null || appointment.Status is not (AppointmentStatus.Pending or AppointmentStatus.Approved))
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.InvalidState, "Esta orden no tiene una cita que se pueda cancelar.");
+        // CIT-09: con menos de 6 horas ya no se cancela aquí; se escribe por WhatsApp.
+        if (!appointment.CanBeCancelledByCustomer(now))
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.TooLateToCancel,
+                "Ya no puedes cancelar desde aquí: faltan menos de 6 horas. Escríbenos por WhatsApp.", new { whatsApp = await WhatsAppAsync(cancellationToken) });
+
+        appointment.Cancel();
+        order.Cancel();
+        await orders.SaveAsync(cancellationToken);
+        return await ToDtoAsync(order, appointment, cancellationToken);
+    }
+
+    private async Task<Order> FindAsync(string trackingCode, bool forUpdate, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(trackingCode) || trackingCode.Length > 64) throw NotFound();
+        var order = forUpdate ? await orders.FindOrderByTrackingCodeForUpdateAsync(trackingCode, cancellationToken) : await orders.FindOrderByTrackingCodeAsync(trackingCode, cancellationToken);
+        return order ?? throw NotFound();
+    }
+
+    private async Task<TrackingDto> ToDtoAsync(Order order, Appointment? appointment, CancellationToken cancellationToken)
+    {
         var repair = await orders.FindRepairRequestAsync(order.Id, cancellationToken);
-        var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken);
+        var now = clock.UtcNow.UtcDateTime;
         TrackingAppointmentDto? visit = null;
+        var canCancel = false;
         if (appointment is not null)
         {
             var (date, minute) = LocalTime.FromUtc(appointment.StartUtc);
             var (_, endMinute) = LocalTime.FromUtc(appointment.EndUtc);
-            visit = new TrackingAppointmentDto($"{date:yyyy-MM-dd}", Clock(minute), Clock(endMinute), appointment.Status.ToString());
+            var status = appointment.IsProposalExpired(now) ? "Expired" : appointment.Status.ToString();
+            var proposed = appointment.Status == AppointmentStatus.Proposed;
+            string? requestedDate = null, requestedStart = null;
+            if (proposed && appointment.RequestedStartUtc is { } requested)
+            {
+                var local = LocalTime.FromUtc(requested);
+                requestedDate = $"{local.Day:yyyy-MM-dd}";
+                requestedStart = Clock(local.Minute);
+            }
+
+            visit = new TrackingAppointmentDto($"{date:yyyy-MM-dd}", Clock(minute), Clock(endMinute), status,
+                proposed ? DateTime.SpecifyKind(appointment.ProposalExpiresAtUtc!.Value, DateTimeKind.Utc) : null, requestedDate, requestedStart);
+            canCancel = appointment.CanBeCancelledByCustomer(now);
         }
 
+        // El WhatsApp solo se ofrece cuando ya no se puede cancelar desde la pantalla.
+        var whatsApp = visit is not null && !canCancel ? await WhatsAppAsync(cancellationToken) : null;
         return new TrackingDto(
-            Flt.Domain.Orders.RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.RepairService, repair?.BrandName ?? "",
-            order.Address, order.City, order.Total, order.PaymentMethod.ToString(), DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc), visit);
+            RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.RepairService, repair?.BrandName ?? "",
+            order.Address, order.City, order.Total, order.PaymentMethod.ToString(), DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc), visit, canCancel, whatsApp);
+    }
+
+    private async Task<string?> WhatsAppAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var value = (await settings.GetBusinessAsync(cancellationToken)).WhatsApp;
+            return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogWarning(e, "No se pudo leer el WhatsApp del negocio.");
+            return null;
+        }
     }
 
     // Un código que no existe y uno mal escrito responden igual: no se confirma ni se descarta nada.

@@ -28,6 +28,8 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
+    public DbSet<OrderNote> OrderNotes => Set<OrderNote>();
+    public DbSet<Payment> Payments => Set<Payment>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -119,6 +121,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
             // Lo que se consulta: las citas de un área en un rango de horas.
             e.HasIndex(x => new { x.Area, x.StartUtc });
+            e.Property(x => x.RejectionReason).HasMaxLength(Appointment.MaxReasonLength);
         });
 
         // El consecutivo de las órdenes: en PostgreSQL es una secuencia (nunca repite un número).
@@ -168,6 +171,24 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.PropertyType).HasConversion<string>().HasMaxLength(16).IsRequired();
             e.Ignore(x => x.SymptomList);
             e.HasIndex(x => x.OrderId).IsUnique();
+        });
+
+        modelBuilder.Entity<OrderNote>(e =>
+        {
+            e.ToTable("OrderNotes");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Text).HasMaxLength(OrderNote.MaxLength).IsRequired();
+            e.Property(x => x.AuthorName).HasMaxLength(120).IsRequired();
+            e.HasIndex(x => new { x.OrderId, x.CreatedAtUtc });
+        });
+
+        modelBuilder.Entity<Payment>(e =>
+        {
+            e.ToTable("Payments");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasPrecision(12, 2);
+            e.Property(x => x.Method).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.HasIndex(x => x.OrderId);
         });
 
         modelBuilder.Entity<StoredFile>(e =>

@@ -19,6 +19,12 @@ public static class ErrorCodes
     public const string InvalidRequest = "SOLICITUD_INVALIDA";
     public const string TooManyRequests = "DEMASIADAS_SOLICITUDES";
     public const string InternalError = "ERROR_INTERNO";
+    public const string InvalidState = "ESTADO_INVALIDO";
+    public const string NoProposal = "SIN_PROPUESTA";
+    public const string ProposalExpired = "PROPUESTA_VENCIDA";
+    public const string TooLateToCancel = "CANCELACION_FUERA_DE_PLAZO";
+    public const string PaymentRequired = "PAGO_REQUERIDO";
+    public const string NoAppointment = "SIN_CITA";
     public const string OrderNotFound = "ORDEN_NO_ENCONTRADA";
     public const string OutOfZone = "FUERA_DE_COBERTURA";
     public const string NoFile = "ARCHIVO_FALTANTE";
