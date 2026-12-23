@@ -32,6 +32,10 @@ if (builder.Configuration.GetValue("Emails:Dispatch:Enabled", true))
 if (builder.Configuration.GetValue("Storage:OrphanCleanupEnabled", true))
     builder.Services.AddHostedService<Flt.Api.Files.OrphanFileCleanupService>();
 
+// Datos de órdenes cerradas hace 60 días (SEG-08): una vez al día. Las pruebas lo apagan con Privacy:ErasureEnabled.
+if (builder.Configuration.GetValue("Privacy:ErasureEnabled", true))
+    builder.Services.AddHostedService<Flt.Api.Orders.DataErasureService>();
+
 var app = builder.Build();
 
 // BAS-02: la base se crea sola. Se activa con Database:MigrateOnStartup (contenedores); las pruebas lo apagan.

@@ -57,6 +57,9 @@ public interface IOutgoingEmailStore
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Los correos ligados a un registro, con seguimiento de cambios; se guardan con el siguiente guardado del contexto.</summary>
+    Task<IReadOnlyList<OutgoingEmail>> ListByReferenceForUpdateAsync(EmailReferenceType referenceType, Guid referenceId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<OutgoingEmail>> ListFailedAsync(int take, CancellationToken cancellationToken = default);
 
     /// <summary>Cuántos correos de esa plantilla se pusieron en cola para ese registro desde <paramref name="since"/>.</summary>

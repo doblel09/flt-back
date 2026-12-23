@@ -92,6 +92,8 @@ public class AppointmentLifecycleTests
 
 public class OrderLifecycleTests
 {
+    private static readonly DateTime Now = new(2026, 3, 10, 15, 0, 0, DateTimeKind.Utc);
+
     private static Order NewOrder() => Order.CreateRepair(Guid.NewGuid(), 1, OrderChannel.Web, Guid.NewGuid(), "Calle 1", "Santo Domingo Este", null, 18.4, -69.8,
         8.4m, 1000m, 420m, 1420m, PaymentMethod.Cash, "1", "codigo", new DateTime(2026, 3, 10, 15, 0, 0, DateTimeKind.Utc));
 
@@ -101,9 +103,9 @@ public class OrderLifecycleTests
         var o = NewOrder();
         Assert.Throws<InvalidOperationException>(o.Evaluate);
         o.Confirm();
-        Assert.Throws<InvalidOperationException>(() => o.Close(true));
+        Assert.Throws<InvalidOperationException>(() => o.Close(true, Now));
         o.Evaluate();
-        o.Close(true);
+        o.Close(true, Now);
         Assert.Equal(OrderStatus.Closed, o.Status);
     }
 
@@ -113,7 +115,7 @@ public class OrderLifecycleTests
         var o = NewOrder();
         o.Confirm();
         o.Evaluate();
-        Assert.Throws<InvalidOperationException>(() => o.Close(false));
+        Assert.Throws<InvalidOperationException>(() => o.Close(false, Now));
         Assert.Equal(OrderStatus.Evaluated, o.Status);
     }
 
@@ -121,13 +123,13 @@ public class OrderLifecycleTests
     public void Only_a_pending_or_confirmed_order_is_cancelled()
     {
         var o = NewOrder();
-        o.Cancel();
+        o.Cancel(Now);
         Assert.Equal(OrderStatus.Cancelled, o.Status);
-        Assert.Throws<InvalidOperationException>(o.Cancel);
+        Assert.Throws<InvalidOperationException>(() => o.Cancel(Now));
         var evaluated = NewOrder();
         evaluated.Confirm();
         evaluated.Evaluate();
-        Assert.Throws<InvalidOperationException>(evaluated.Cancel);
+        Assert.Throws<InvalidOperationException>(() => evaluated.Cancel(Now));
     }
 
     [Fact]

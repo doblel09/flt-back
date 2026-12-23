@@ -68,5 +68,20 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
     public async Task<IReadOnlyList<Payment>> ListPaymentsAsync(Guid orderId, CancellationToken cancellationToken)
         => (await db.Payments.AsNoTracking().Where(p => p.OrderId == orderId).ToListAsync(cancellationToken)).OrderBy(p => p.CreatedAtUtc).ToList();
 
+    public async Task<IReadOnlyList<Order>> ListOrdersByCustomerForUpdateAsync(Guid customerId, CancellationToken cancellationToken)
+        => await db.Orders.Where(o => o.CustomerId == customerId).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Order>> ListClosedBeforeForUpdateAsync(DateTime closedBeforeUtc, CancellationToken cancellationToken)
+        => await db.Orders.Where(o => o.DataErasedAtUtc == null && o.ClosedAtUtc != null && o.ClosedAtUtc <= closedBeforeUtc
+                                       && (o.Status == OrderStatus.Closed || o.Status == OrderStatus.Cancelled)).ToListAsync(cancellationToken);
+
+    public Task<Customer?> FindCustomerForUpdateAsync(Guid id, CancellationToken cancellationToken) => db.Customers.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public Task<RepairRequest?> FindRepairRequestForUpdateAsync(Guid orderId, CancellationToken cancellationToken)
+        => db.RepairRequests.FirstOrDefaultAsync(r => r.OrderId == orderId, cancellationToken);
+
+    public async Task RemoveNotesAsync(Guid orderId, CancellationToken cancellationToken)
+        => db.OrderNotes.RemoveRange(await db.OrderNotes.Where(n => n.OrderId == orderId).ToListAsync(cancellationToken));
+
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

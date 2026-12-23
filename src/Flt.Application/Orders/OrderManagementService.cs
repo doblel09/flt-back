@@ -57,7 +57,7 @@ public sealed class OrderManagementService(
         var (order, appointment) = await LoadAsync(id, cancellationToken);
         if (appointment.Status != AppointmentStatus.Pending) throw InvalidState("Solo se rechaza una cita pendiente.");
         appointment.Reject(reason);
-        order.Cancel();
+        order.Cancel(clock.UtcNow.UtcDateTime);
         await orders.SaveAsync(cancellationToken);
         await NotifyAsync(order, cancellationToken);
         return await GetAsync(id, cancellationToken);
@@ -115,7 +115,7 @@ public sealed class OrderManagementService(
         // REP-05: sin el cobro registrado, la orden sigue Evaluada.
         if ((await orders.ListPaymentsAsync(id, cancellationToken)).Count == 0)
             throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.PaymentRequired, "Registra el pago antes de cerrar la orden.");
-        order.Close(paymentRegistered: true);
+        order.Close(paymentRegistered: true, clock.UtcNow.UtcDateTime);
         await orders.SaveAsync(cancellationToken);
         return await GetAsync(id, cancellationToken);
     }
@@ -174,7 +174,8 @@ public sealed class OrderManagementService(
             repair?.SymptomList.Select(s => s.ToString()).ToList() ?? [], repair?.Description, repair?.PropertyType.ToString() ?? "",
             new PanelCustomerDto(customer.Name, customer.Phone, customer.Email), order.Address, order.City, order.Reference, order.Latitude, order.Longitude,
             order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total, order.PaymentMethod.ToString(),
-            appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc));
+            appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc),
+            order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null);
     }
 
     private static PanelAppointmentDto ToPanel(Appointment a)

@@ -41,6 +41,15 @@ public sealed class Customer
         Email = email;
         NormalizedEmail = email.ToLowerInvariant();
     }
+
+    /// <summary>SEG-07, SEG-08: deja de ser una persona identificable. El correo lleva el identificador para no repetirse (es único) y no se puede revertir.</summary>
+    public void Anonymize()
+    {
+        Name = DataErasure.ErasedName;
+        Phone = "";
+        Email = $"borrado-{Id:N}@datos-borrados.invalid";
+        NormalizedEmail = Email;
+    }
 }
 
 /// <summary>La orden: lo que pidió el cliente, dónde, cuánto se cobró y qué aceptó. Los montos se guardan tal cual se calcularon (TAR-05).</summary>
@@ -79,6 +88,29 @@ public sealed class Order
 
     public DateTime CreatedAtUtc { get; private set; }
 
+    /// <summary>Cuándo se cerró o se canceló la orden: desde ahí corren los 60 días (SEG-08). Vacío mientras esté abierta.</summary>
+    public DateTime? ClosedAtUtc { get; private set; }
+
+    /// <summary>Cuándo se borraron los datos del cliente (SEG-07, SEG-08). Vacío si todavía están.</summary>
+    public DateTime? DataErasedAtUtc { get; private set; }
+
+    public bool IsOpen => Status is OrderStatus.Pending or OrderStatus.Confirmed or OrderStatus.Evaluated;
+
+    public bool IsDataErased => DataErasedAtUtc.HasValue;
+
+    /// <summary>SEG-07: borra dirección, ciudad, referencia y punto del mapa; la orden conserva número, estado, montos y fechas. Repetir no cambia nada.</summary>
+    public void EraseData(DateTime nowUtc)
+    {
+        if (IsDataErased) return;
+        if (IsOpen) throw new InvalidOperationException("No se borran los datos de una orden abierta.");
+        Address = "";
+        City = "";
+        Reference = null;
+        Latitude = 0;
+        Longitude = 0;
+        DataErasedAtUtc = nowUtc;
+    }
+
     /// <summary>La cita se aprobó (o el cliente aceptó otra hora).</summary>
     public void Confirm() => Status = Status == OrderStatus.Pending ? OrderStatus.Confirmed : throw new InvalidOperationException("Solo se confirma una orden pendiente.");
 
@@ -86,14 +118,20 @@ public sealed class Order
     public void Evaluate() => Status = Status == OrderStatus.Confirmed ? OrderStatus.Evaluated : throw new InvalidOperationException("Solo se evalúa una orden confirmada.");
 
     /// <summary>REP-05: solo se cierra una orden evaluada y con el cobro registrado.</summary>
-    public void Close(bool paymentRegistered)
+    public void Close(bool paymentRegistered, DateTime nowUtc)
     {
         if (Status != OrderStatus.Evaluated) throw new InvalidOperationException("Solo se cierra una orden evaluada.");
         if (!paymentRegistered) throw new InvalidOperationException("Falta registrar el pago.");
         Status = OrderStatus.Closed;
+        ClosedAtUtc = nowUtc;
     }
 
-    public void Cancel() => Status = Status is OrderStatus.Pending or OrderStatus.Confirmed ? OrderStatus.Cancelled : throw new InvalidOperationException("La orden ya no se puede cancelar.");
+    public void Cancel(DateTime nowUtc)
+    {
+        if (Status is not (OrderStatus.Pending or OrderStatus.Confirmed)) throw new InvalidOperationException("La orden ya no se puede cancelar.");
+        Status = OrderStatus.Cancelled;
+        ClosedAtUtc = nowUtc;
+    }
 
     public static Order CreateRepair(
         Guid id, int number, OrderChannel channel, Guid customerId, string address, string city, string? reference, double latitude, double longitude,
@@ -131,6 +169,9 @@ public sealed class RepairRequest
     public PropertyType PropertyType { get; private set; }
 
     public IReadOnlyList<RepairSymptom> SymptomList => Symptoms.Length == 0 ? [] : Symptoms.Split(',').Select(Enum.Parse<RepairSymptom>).ToList();
+
+    /// <summary>SEG-07: el texto libre que escribió el cliente se borra; la marca, el modelo y los síntomas elegidos se conservan.</summary>
+    public void EraseFreeText() => Description = null;
 
     public static RepairRequest Create(Guid orderId, Guid? brandId, string brandName, string? model, IEnumerable<RepairSymptom> symptoms, string? description, PropertyType propertyType)
         => new()
@@ -197,5 +238,24 @@ public sealed class Payment
     {
         if (amount <= 0) throw new ArgumentException("El monto debe ser mayor que cero.");
         return new Payment { Id = Guid.NewGuid(), InvoiceId = invoiceId, Amount = amount, Method = method, RegisteredById = registeredById, CreatedAtUtc = nowUtc };
+    }
+}
+
+/// <summary>Las reglas del borrado de datos del cliente (SEG-07, SEG-08).</summary>
+public static class DataErasure
+{
+    /// <summary>Los datos de una orden se borran a los 60 días de cerrarla o cancelarla.</summary>
+    public const int RetentionDays = 60;
+
+    public const string ErasedName = "Cliente eliminado";
+
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(RetentionDays);
+
+    /// <summary>SEG-08: ya cumplió los 60 días desde que se cerró o canceló y todavía conserva sus datos. A los 59 días, no.</summary>
+    public static bool IsDueForAutomaticErasure(OrderStatus status, DateTime? closedAtUtc, DateTime? erasedAtUtc, DateTime nowUtc)
+    {
+        if (erasedAtUtc is not null) return false;
+        if (status is not (OrderStatus.Closed or OrderStatus.Cancelled)) return false;
+        return closedAtUtc is { } closed && nowUtc - closed >= Retention;
     }
 }

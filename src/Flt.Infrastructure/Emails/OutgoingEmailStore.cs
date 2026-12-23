@@ -33,6 +33,11 @@ internal sealed class OutgoingEmailStore(FltDbContext db) : IOutgoingEmailStore
     public Task SaveChangesAsync(CancellationToken cancellationToken = default)
         => db.SaveChangesAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<OutgoingEmail>> ListByReferenceForUpdateAsync(EmailReferenceType referenceType, Guid referenceId, CancellationToken cancellationToken = default)
+        => await db.OutgoingEmails.AsTracking()
+            .Where(e => e.ReferenceType == referenceType && e.ReferenceId == referenceId)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<OutgoingEmail>> ListFailedAsync(int take, CancellationToken cancellationToken = default)
         => await db.OutgoingEmails.AsNoTracking()
             .Where(e => e.Status == EmailStatus.Failed)

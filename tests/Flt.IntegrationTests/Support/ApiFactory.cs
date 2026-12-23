@@ -34,6 +34,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Storage:AccessKey", "test-access-key");
         builder.UseSetting("Storage:SecretKey", "test-secret-key");
         builder.UseSetting("Storage:OrphanCleanupEnabled", "false");
+        builder.UseSetting("Privacy:ErasureEnabled", "false");
     }
 
     private readonly SqliteConnection _connection;
@@ -58,6 +59,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Storage:AccessKey"] = "test-access-key",
         ["Storage:SecretKey"] = "test-secret-key",
         ["Storage:OrphanCleanupEnabled"] = "false",
+        ["Privacy:ErasureEnabled"] = "false",
     };
 
     private readonly Action<IServiceCollection>? _configureServices;

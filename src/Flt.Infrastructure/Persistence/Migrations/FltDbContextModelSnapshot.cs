@@ -478,11 +478,17 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DataErasedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal?>("DistanceFee")
                         .HasPrecision(12, 2)
@@ -538,6 +544,8 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClosedAtUtc");
 
                     b.HasIndex("CustomerId");
 

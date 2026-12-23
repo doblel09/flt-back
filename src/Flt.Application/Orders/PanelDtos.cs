@@ -20,7 +20,7 @@ public sealed record OrderDetailDto(
     Guid Id, string Number, string Status, string Service, string Brand, string? Model, IReadOnlyList<string> Symptoms, string? Description, string PropertyType,
     PanelCustomerDto Customer, string Address, string City, string? Reference, double Latitude, double Longitude,
     decimal? DistanceKm, decimal? BaseFee, decimal? DistanceFee, decimal? Total, string PaymentMethod,
-    PanelAppointmentDto? Appointment, IReadOnlyList<string> PhotoUrls, IReadOnlyList<NoteDto> Notes, IReadOnlyList<PaymentDto> Payments, DateTime CreatedAt);
+    PanelAppointmentDto? Appointment, IReadOnlyList<string> PhotoUrls, IReadOnlyList<NoteDto> Notes, IReadOnlyList<PaymentDto> Payments, DateTime CreatedAt, DateTime? DataErasedAt = null);
 
 public sealed record RejectAppointmentRequest(string? Reason);
 
@@ -34,3 +34,9 @@ public sealed record RegisterPaymentRequest(decimal? Amount, string? Method);
 
 /// <summary>La respuesta del cliente a la hora propuesta.</summary>
 public sealed record ProposalResponseRequest(bool? Accept);
+
+/// <summary>SEG-07: el administrador confirma que verificó la identidad de la persona antes de borrar sus datos.</summary>
+public sealed record EraseCustomerDataRequest(bool? IdentityConfirmed);
+
+/// <summary>Lo que devuelve el borrado: cuántas órdenes se borraron ahora y cuándo se borró la orden. Sin datos personales.</summary>
+public sealed record DataErasedDto(int OrdersErased, DateTime ErasedAt);

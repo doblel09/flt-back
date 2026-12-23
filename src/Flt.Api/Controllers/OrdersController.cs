@@ -9,7 +9,7 @@ namespace Flt.Api.Controllers;
 [ApiController]
 [Route("v1/panel/orders")]
 [Authorize(Policy = AuthorizationPolicies.CanAccessIntercom)]
-public sealed class OrdersController(IOrderManagementService orders) : ControllerBase
+public sealed class OrdersController(IOrderManagementService orders, IPrivacyService privacy) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<IReadOnlyList<OrderListItemDto>>(StatusCodes.Status200OK)]
@@ -39,4 +39,11 @@ public sealed class OrdersController(IOrderManagementService orders) : Controlle
 
     [HttpPost("{id:guid}/close")]
     public async Task<IActionResult> Close(Guid id, CancellationToken cancellationToken) => Ok(await orders.CloseAsync(id, cancellationToken));
+
+    /// <summary>SEG-07: solo el administrador borra los datos del cliente.</summary>
+    [HttpDelete("{id:guid}/customer-data")]
+    [Authorize(Policy = AuthorizationPolicies.RequireAdministrator)]
+    [ProducesResponseType<DataErasedDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> EraseCustomerData(Guid id, EraseCustomerDataRequest request, CancellationToken cancellationToken)
+        => Ok(await privacy.EraseCustomerDataAsync(id, request, cancellationToken));
 }

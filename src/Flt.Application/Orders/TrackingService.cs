@@ -35,7 +35,7 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
         else
         {
             appointment.DeclineProposal();
-            order.Cancel();
+            order.Cancel(clock.UtcNow.UtcDateTime);
         }
 
         await orders.SaveAsync(cancellationToken);
@@ -55,7 +55,7 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
                 "Ya no puedes cancelar desde aquí: faltan menos de 6 horas. Escríbenos por WhatsApp.", new { whatsApp = await WhatsAppAsync(cancellationToken) });
 
         appointment.Cancel();
-        order.Cancel();
+        order.Cancel(clock.UtcNow.UtcDateTime);
         await orders.SaveAsync(cancellationToken);
         return await ToDtoAsync(order, appointment, cancellationToken);
     }
@@ -64,7 +64,8 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
     {
         if (string.IsNullOrWhiteSpace(trackingCode) || trackingCode.Length > 64) throw NotFound();
         var order = forUpdate ? await orders.FindOrderByTrackingCodeForUpdateAsync(trackingCode, cancellationToken) : await orders.FindOrderByTrackingCodeAsync(trackingCode, cancellationToken);
-        return order ?? throw NotFound();
+        // SEG-07, SEG-08: con los datos borrados, el enlace deja de funcionar.
+        return order is { IsDataErased: false } ? order : throw NotFound();
     }
 
     private async Task<TrackingDto> ToDtoAsync(Order order, Appointment? appointment, CancellationToken cancellationToken)

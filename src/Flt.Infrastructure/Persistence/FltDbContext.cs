@@ -162,6 +162,9 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.HasIndex(x => x.Number).IsUnique();
             e.HasIndex(x => x.TrackingCode).IsUnique();
             e.HasIndex(x => x.CustomerId);
+            e.HasIndex(x => x.ClosedAtUtc);
+            e.Ignore(x => x.IsOpen);
+            e.Ignore(x => x.IsDataErased);
         });
 
         modelBuilder.Entity<RepairRequest>(e =>

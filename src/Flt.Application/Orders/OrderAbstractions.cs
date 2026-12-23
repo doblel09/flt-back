@@ -42,6 +42,22 @@ public interface IOrderStore
 
     Task<Appointment?> FindAppointmentAsync(Guid orderId, CancellationToken cancellationToken);
 
+    // ---- 016: borrado de datos ----
+
+    /// <summary>Todas las órdenes de ese cliente, para modificarlas.</summary>
+    Task<IReadOnlyList<Order>> ListOrdersByCustomerForUpdateAsync(Guid customerId, CancellationToken cancellationToken);
+
+    /// <summary>Las órdenes Closed o Cancelled con datos, cerradas en esa fecha o antes (SEG-08).</summary>
+    Task<IReadOnlyList<Order>> ListClosedBeforeForUpdateAsync(DateTime closedBeforeUtc, CancellationToken cancellationToken);
+
+    Task<Customer?> FindCustomerForUpdateAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<RepairRequest?> FindRepairRequestForUpdateAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>Borra las notas internas de la orden.</summary>
+    Task RemoveNotesAsync(Guid orderId, CancellationToken cancellationToken);
+
+
     Task SaveAsync(CancellationToken cancellationToken);
 }
 
@@ -108,4 +124,13 @@ public static class OrderTexts
         var twelve = hour % 12 == 0 ? 12 : hour % 12;
         return $"{days[(int)date.DayOfWeek]} {date.Day}, {twelve}:{minutes:00} {(hour < 12 ? "a. m." : "p. m.")}";
     }
+}
+
+public interface IPrivacyService
+{
+    /// <summary>SEG-07: borra los datos del cliente de esta orden y de todas sus órdenes. Si alguna está abierta, no borra nada. Repetirlo no cambia nada.</summary>
+    Task<DataErasedDto> EraseCustomerDataAsync(Guid orderId, EraseCustomerDataRequest request, CancellationToken cancellationToken);
+
+    /// <summary>SEG-08: borra los datos de las órdenes cerradas o canceladas hace 60 días o más. Devuelve cuántas.</summary>
+    Task<int> EraseExpiredAsync(CancellationToken cancellationToken);
 }

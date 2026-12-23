@@ -72,6 +72,14 @@ public sealed class Appointment
         };
     }
 
+    /// <summary>SEG-07: el punto de la visita se borra; la hora y el estado se conservan.</summary>
+    public void EraseLocation()
+    {
+        Latitude = 0;
+        Longitude = 0;
+        RejectionReason = null; // texto libre escrito por el negocio sobre el cliente
+    }
+
     public void Approve() => Status = Status == AppointmentStatus.Pending ? AppointmentStatus.Approved : throw new InvalidOperationException("Solo se aprueba una cita pendiente.");
 
     public void Reject() => Reject(null);
