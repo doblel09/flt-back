@@ -55,6 +55,9 @@ public interface IOutgoingEmailStore
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<OutgoingEmail>> ListFailedAsync(int take, CancellationToken cancellationToken = default);
+
+    /// <summary>Cuántos correos de esa plantilla se pusieron en cola para ese registro desde <paramref name="since"/>.</summary>
+    Task<int> CountSinceAsync(EmailTemplate template, Guid referenceId, DateTimeOffset since, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Al modelo le falta algún dato obligatorio: el correo no se genera (COR-01).</summary>

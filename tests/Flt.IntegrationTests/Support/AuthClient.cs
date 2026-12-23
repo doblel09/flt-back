@@ -47,6 +47,8 @@ public sealed class AuthClient(HttpClient http)
 
     public Task<HttpResponseMessage> GetAsync(string url) => SendAsync(HttpMethod.Get, url);
 
+    public Task<HttpResponseMessage> PutAsync(string url, object? body = null) => SendAsync(HttpMethod.Put, url, body);
+
     public Task<HttpResponseMessage> DeleteAsync(string url) => SendAsync(HttpMethod.Delete, url);
 
     public static async Task<JsonElement> Json(HttpResponseMessage response)

@@ -2,11 +2,13 @@ using Flt.Application.Auth;
 using Flt.Application.Common;
 using Flt.Application.Emails;
 using Flt.Application.Health;
+using Flt.Application.Passwords;
 using Flt.Infrastructure.Auth;
 using Flt.Emails;
 using Flt.Infrastructure.Clock;
 using Flt.Infrastructure.Emails;
 using Flt.Infrastructure.Identity;
+using Flt.Infrastructure.Passwords;
 using Flt.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -34,10 +36,12 @@ public static class DependencyInjection
             {
                 o.User.RequireUniqueEmail = true;
                 o.Password.RequiredLength = PasswordPolicy.MinLength;
+                o.Tokens.PasswordResetTokenProvider = FltPasswordResetTokenProvider.Name;
                 o.Password.RequireDigit = o.Password.RequireLowercase = o.Password.RequireUppercase = o.Password.RequireNonAlphanumeric = true;
             })
             .AddRoles<IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<FltIdentityDbContext>();
+            .AddEntityFrameworkStores<FltIdentityDbContext>()
+            .AddTokenProvider<FltPasswordResetTokenProvider>(FltPasswordResetTokenProvider.Name);
 
         services.AddSingleton<IValidateOptions<InitialUsersOptions>, InitialUsersOptionsValidator>();
         services.AddOptions<InitialUsersOptions>()
@@ -57,6 +61,17 @@ public static class DependencyInjection
         services.AddScoped<ISessionStore, SessionStore>();
         services.AddScoped<ISessionValidator, SessionValidator>();
         services.AddScoped<SessionCleaner>();
+
+        // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
+        services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();
+        services.AddOptions<WebOptions>()
+            .Bind(configuration.GetSection(WebOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<WebOptions>>().Value);
+        services.AddScoped<IPasswordAccounts, PasswordAccounts>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
+        services.AddScoped<IEmailModelProvider, CreatePasswordModelProvider>();
+        services.AddScoped<IEmailModelProvider, PasswordChangedModelProvider>();
 
         // Correos (004): plantillas en Blazor, cola en la base y envío por SMTP. Los datos del proveedor salen del entorno.
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();

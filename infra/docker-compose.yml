@@ -49,6 +49,8 @@ services:
       InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
       InitialUsers__DefaultPassword: ${INITIAL_DEFAULT_PASSWORD:?Define INITIAL_DEFAULT_PASSWORD en .env}
       Auth__SigningKey: ${JWT_SIGNING_KEY:?Define JWT_SIGNING_KEY en .env}
+      # Dirección de la web (005): va en el enlace del correo. Sale de .env; por ahora, la web local.
+      Web__BaseUrl: ${WEB_BASE_URL:?Define WEB_BASE_URL en .env}
       # Correo (004): por omisión, el Mailpit de este compose. Con Gmail u otro proveedor, se cambia en .env.
       Emails__Smtp__Host: ${EMAIL_SMTP_HOST:-mailpit}
       Emails__Smtp__Port: ${EMAIL_SMTP_PORT:-1025}

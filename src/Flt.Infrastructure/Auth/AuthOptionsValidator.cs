@@ -30,6 +30,8 @@ public sealed class AuthOptionsValidator : IValidateOptions<AuthOptions>
         if (options.TotpWindowSteps is < 0 or > MaxTotpWindowSteps) failures.Add($"Auth:TotpWindowSteps debe estar entre 0 y {MaxTotpWindowSteps}.");
         if (options.LockoutMaxAttempts <= 0) failures.Add("Auth:LockoutMaxAttempts debe ser mayor que 0.");
         if (options.LockoutMinutes <= 0) failures.Add("Auth:LockoutMinutes debe ser mayor que 0.");
+        if (options.PasswordLink.LifetimeMinutes <= 0) failures.Add("Auth:PasswordLink:LifetimeMinutes debe ser mayor que 0.");
+        if (options.PasswordLink.MaxPerHour <= 0) failures.Add("Auth:PasswordLink:MaxPerHour debe ser mayor que 0.");
         if (options.SessionCleanup.IntervalMinutes <= 0) failures.Add("Auth:SessionCleanup:IntervalMinutes debe ser mayor que 0.");
         if (options.SessionCleanup.RevokedRetentionDays < 0) failures.Add("Auth:SessionCleanup:RevokedRetentionDays no puede ser negativo.");
 
