@@ -1,4 +1,5 @@
 using Flt.Domain;
+using Flt.Domain.Settings;
 using Flt.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
@@ -12,6 +13,10 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
 
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<ServiceRates> ServiceRates => Set<ServiceRates>();
+    public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
 
     /// <summary>Cada contexto guarda su historial de migraciones en su propio schema.</summary>
     public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder options)
@@ -54,6 +59,45 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             // El historial de una entidad, y el de un usuario.
             e.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<ServiceRates>(e =>
+        {
+            e.ToTable("ServiceRates");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.BaseFee).HasPrecision(12, 2);
+            e.Property(x => x.PerKmFee).HasPrecision(12, 2);
+            e.Ignore(x => x.HasStartPoint);
+        });
+
+        modelBuilder.Entity<BusinessProfile>(e =>
+        {
+            e.ToTable("BusinessProfiles");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(BusinessProfile.MaxNameLength).IsRequired();
+            e.Property(x => x.Email).HasMaxLength(BusinessProfile.MaxEmailLength);
+            e.Property(x => x.Phone).HasMaxLength(BusinessProfile.MaxPhoneLength);
+            e.Property(x => x.WhatsApp).HasMaxLength(BusinessProfile.MaxPhoneLength);
+            e.Property(x => x.InvoiceAddress).HasMaxLength(BusinessProfile.MaxAddressLength);
+        });
+
+        modelBuilder.Entity<Brand>(e =>
+        {
+            e.ToTable("Brands");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(Brand.MaxNameLength).IsRequired();
+            e.Property(x => x.NormalizedName).HasMaxLength(Brand.MaxNameLength).IsRequired();
+            // «kocom» y «Kocom» son la misma marca: lo garantiza la base, no solo el servicio.
+            e.HasIndex(x => x.NormalizedName).IsUnique();
+        });
+
+        modelBuilder.Entity<BankAccount>(e =>
+        {
+            e.ToTable("BankAccounts");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Bank).HasMaxLength(BankAccount.MaxBankLength).IsRequired();
+            e.Property(x => x.Number).HasMaxLength(BankAccount.MaxNumberLength).IsRequired();
+            e.Property(x => x.Holder).HasMaxLength(BankAccount.MaxHolderLength).IsRequired();
         });
     }
 }

@@ -1,3 +1,4 @@
+using Flt.Application.Settings;
 using Flt.Application.Audit;
 using Flt.Application.Auth;
 using Flt.Application.Emails;
@@ -17,6 +18,9 @@ public static class DependencyInjection
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddScoped<IEmailQueue, EmailQueue>();
         services.AddScoped<IAuditService, AuditService>();
+        services.AddScoped<IRatesService, RatesService>();
+        services.AddScoped<IBrandService, BrandService>();
+        services.AddScoped<IBusinessService, BusinessService>();
         services.AddScoped<IFailedEmailsService, FailedEmailsService>();
         services.AddScoped<EmailDispatcher>();
         return services;

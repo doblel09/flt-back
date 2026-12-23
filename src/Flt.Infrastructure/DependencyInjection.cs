@@ -1,3 +1,5 @@
+using Flt.Application.Settings;
+using Flt.Infrastructure.Settings;
 using Flt.Application.Audit;
 using Flt.Application.RateLimiting;
 using Flt.Infrastructure.Audit;
@@ -75,6 +77,9 @@ public static class DependencyInjection
 
         // Historial de cambios (006).
         services.AddScoped<IAuditStore, AuditStore>();
+
+        // Ajustes del negocio (007).
+        services.AddScoped<ISettingsStore, SettingsStore>();
 
         // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
         services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();

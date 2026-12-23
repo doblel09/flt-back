@@ -1,6 +1,7 @@
 using Flt.Application.Common;
 using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
+using Flt.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -69,6 +70,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             _connection.Open(); // la base en memoria vive mientras la conexión siga abierta
             using var flt = new FltDbContext(new DbContextOptionsBuilder<FltDbContext>().UseSqlite(_connection).Options);
             flt.GetService<IRelationalDatabaseCreator>().CreateTables();
+            SettingsSeeder.Seed(flt); // las marcas iniciales, como al arrancar la API
             using var identity = new FltIdentityDbContext(new DbContextOptionsBuilder<FltIdentityDbContext>().UseSqlite(_connection).Options);
             identity.GetService<IRelationalDatabaseCreator>().CreateTables();
             if (seedIdentity is not null)
