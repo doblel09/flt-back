@@ -18,6 +18,8 @@ public static class DependencyInjection
         services.AddScoped<IHealthService, HealthService>();
         services.AddScoped<Files.IFileService, Files.FileService>();
         services.AddScoped<Orders.IRepairService, Orders.RepairService>();
+        services.AddScoped<Orders.IEquipmentCart, Orders.EquipmentCart>();
+        services.AddScoped<Orders.IEquipmentOrderService, Orders.EquipmentOrderService>();
         services.AddScoped<Orders.ITrackingService, Orders.TrackingService>();
         services.AddScoped<Orders.IOrderManagementService, Orders.OrderManagementService>();
         services.AddScoped<Orders.IPrivacyService, Orders.PrivacyService>();

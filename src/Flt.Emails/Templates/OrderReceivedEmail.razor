@@ -11,7 +11,7 @@
     <EmailDetail Label="Dirección" Value="@Model.Address" />
     @if (Model.Total is not null)
     {
-        <EmailDetail Label="Pagas al recibir la visita" Value="@Model.Total" Strong="true" />
+        <EmailDetail Label="@(Model.IsEquipment ? "Total de tu compra" : "Pagas al recibir la visita")" Value="@Model.Total" Strong="true" />
     }
     <EmailRow Bottom="12"> </EmailRow>
     <EmailButton Url="@Model.OrderLink" Label="@EmailContent.OrderReceivedButton" />

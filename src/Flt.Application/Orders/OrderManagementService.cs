@@ -58,7 +58,7 @@ public sealed class OrderManagementService(
         if (appointment.Status != AppointmentStatus.Pending) throw InvalidState("Solo se rechaza una cita pendiente.");
         appointment.Reject(reason);
         order.Cancel(clock.UtcNow.UtcDateTime);
-        await orders.SaveAsync(cancellationToken);
+        await orders.SaveRestoringStockAsync(order, cancellationToken); // EQU-05: una orden de equipos devuelve su existencia
         await NotifyAsync(order, cancellationToken);
         return await GetAsync(id, cancellationToken);
     }
@@ -84,6 +84,7 @@ public sealed class OrderManagementService(
     public async Task<OrderDetailDto> EvaluateAsync(Guid id, EvaluateVisitRequest request, CancellationToken cancellationToken)
     {
         var order = await orders.FindOrderForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        if (order.IsEquipment) throw InvalidState("Una compra de equipos no se evalúa: el pago inicial y el saldo se manejan aparte.");
         if (order.Status != OrderStatus.Confirmed) throw InvalidState("Solo se evalúa una orden con la cita aprobada.");
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : OrderNote.Clean(request.Note)
             ?? throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRequest, $"La nota puede tener hasta {OrderNote.MaxLength} letras.", new { fields = new[] { "note" } });
@@ -111,6 +112,7 @@ public sealed class OrderManagementService(
     public async Task<OrderDetailDto> CloseAsync(Guid id, CancellationToken cancellationToken)
     {
         var order = await orders.FindOrderForUpdateAsync(id, cancellationToken) ?? throw NotFound();
+        if (order.IsEquipment) throw InvalidState("Una compra de equipos no se cierra desde aquí: el pago inicial y el saldo se manejan aparte.");
         if (order.Status != OrderStatus.Evaluated) throw InvalidState("Solo se cierra una orden evaluada.");
         // REP-05: sin el cobro registrado, la orden sigue Evaluada.
         if ((await orders.ListPaymentsAsync(id, cancellationToken)).Count == 0)
@@ -169,13 +171,16 @@ public sealed class OrderManagementService(
         var notes = (await orders.ListNotesAsync(order.Id, cancellationToken)).Select(n => new NoteDto(n.Id, n.Text, n.AuthorName, DateTime.SpecifyKind(n.CreatedAtUtc, DateTimeKind.Utc))).ToList();
         var payments = (await orders.ListPaymentsAsync(order.Id, cancellationToken)).Select(p => new PaymentDto(p.Id, p.Amount, p.Method.ToString(), DateTime.SpecifyKind(p.CreatedAtUtc, DateTimeKind.Utc))).ToList();
 
+        var lines = (await orders.ListLinesAsync(order.Id, cancellationToken)).Select(l => new OrderLineDto(l.ProductName, l.Quantity, l.UnitPrice, l.Subtotal)).ToList();
+
         return new OrderDetailDto(
-            order.Id, RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.RepairService, repair?.BrandName ?? "", repair?.Model,
+            order.Id, RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.ServiceOf(order), repair?.BrandName ?? "", repair?.Model,
             repair?.SymptomList.Select(s => s.ToString()).ToList() ?? [], repair?.Description, repair?.PropertyType.ToString() ?? "",
             new PanelCustomerDto(customer.Name, customer.Phone, customer.Email), order.Address, order.City, order.Reference, order.Latitude, order.Longitude,
             order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total, order.PaymentMethod.ToString(),
             appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc),
-            order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null);
+            order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null,
+            order.Type.ToString(), lines);
     }
 
     private static PanelAppointmentDto ToPanel(Appointment a)

@@ -30,6 +30,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<RepairRequest> RepairRequests => Set<RepairRequest>();
+    public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderNote> OrderNotes => Set<OrderNote>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
@@ -167,6 +168,19 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.HasIndex(x => x.ClosedAtUtc);
             e.Ignore(x => x.IsOpen);
             e.Ignore(x => x.IsDataErased);
+            e.Ignore(x => x.IsEquipment);
+        });
+
+        modelBuilder.Entity<OrderLine>(e =>
+        {
+            e.ToTable("OrderLines");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ProductName).HasMaxLength(Flt.Domain.Catalog.Product.MaxNameLength).IsRequired();
+            e.Property(x => x.UnitPrice).HasPrecision(12, 2);
+            e.Ignore(x => x.Subtotal);
+            e.HasIndex(x => x.OrderId);
+            // Las líneas no se borran con el producto: el producto solo se desactiva (019).
+            e.HasOne<Flt.Domain.Catalog.Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<RepairRequest>(e =>

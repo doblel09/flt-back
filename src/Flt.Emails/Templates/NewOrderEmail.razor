@@ -4,8 +4,15 @@
     <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
     <EmailDetail Label="Cliente" Value="@Model.CustomerName" />
     <EmailDetail Label="Celular" Value="@Model.Phone" />
-    <EmailDetail Label="Marca" Value="@Model.Brand" />
-    <EmailDetail Label="Síntomas" Value="@Model.Symptoms" />
+    @if (Model.Equipment is not null)
+    {
+        <EmailDetail Label="Equipos" Value="@Model.Equipment" />
+    }
+    else
+    {
+        <EmailDetail Label="Marca" Value="@Model.Brand" />
+        <EmailDetail Label="Síntomas" Value="@Model.Symptoms" />
+    }
     <EmailDetail Label="Dirección" Value="@Model.Address" />
     @if (Model.Appointment is not null)
     {
@@ -13,7 +20,7 @@
     }
     @if (Model.Total is not null)
     {
-        <EmailDetail Label="Cobro de la visita" Value="@Model.Total" />
+        <EmailDetail Label="@(Model.Equipment is null ? "Cobro de la visita" : "Total")" Value="@Model.Total" />
     }
     <EmailRow Bottom="12"> </EmailRow>
     <EmailButton Url="@Model.PanelLink" Label="@EmailContent.NewOrderButton" />

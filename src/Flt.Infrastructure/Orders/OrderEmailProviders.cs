@@ -40,10 +40,11 @@ public sealed class OrderReceivedModelProvider(IOrderStore orders, WebOptions we
         {
             Name = customer.Name.Split(' ')[0],
             OrderNumber = RepairRequestRules.FormatNumber(order.Number),
-            Service = OrderTexts.RepairService,
+            Service = OrderTexts.ServiceOf(order),
             Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
             Address = $"{order.Address}, {order.City}",
             Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
+            IsEquipment = order.IsEquipment,
             OrderLink = $"{web.Root}/mi-orden/{order.TrackingCode}",
         };
     }
@@ -88,8 +89,28 @@ public sealed class NewOrderModelProvider(IOrderStore orders, WebOptions web) : 
     {
         var order = await orders.FindOrderAsync(email.ReferenceId, cancellationToken) ?? throw new InvalidOperationException("La orden ya no existe.");
         var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken) ?? throw new InvalidOperationException("El cliente ya no existe.");
-        var repair = await orders.FindRepairRequestAsync(order.Id, cancellationToken) ?? throw new InvalidOperationException("La solicitud ya no existe.");
         var appointment = await orders.FindAppointmentAsync(order.Id, cancellationToken);
+
+        // 021: una compra de equipos no tiene marca ni síntomas; el técnico ve los equipos y cuántos son.
+        if (order.IsEquipment)
+        {
+            var lines = await orders.ListLinesAsync(order.Id, cancellationToken);
+            return new NewOrderModel
+            {
+                OrderNumber = RepairRequestRules.FormatNumber(order.Number),
+                CustomerName = customer.Name,
+                Phone = customer.Phone,
+                Brand = "",
+                Symptoms = "",
+                Equipment = string.Join("; ", lines.Select(l => $"{l.Quantity} × {l.ProductName}")),
+                Address = $"{order.Address}, {order.City}",
+                Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
+                Total = order.Total is { } equipmentTotal ? OrderEmailFacts.Money(equipmentTotal) : null,
+                PanelLink = $"{web.Root}/panel",
+            };
+        }
+
+        var repair = await orders.FindRepairRequestAsync(order.Id, cancellationToken) ?? throw new InvalidOperationException("La solicitud ya no existe.");
 
         return new NewOrderModel
         {

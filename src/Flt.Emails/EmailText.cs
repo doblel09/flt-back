@@ -31,7 +31,7 @@ internal static class EmailText
             $"Servicio: {model.Service}",
             model.Appointment is null ? "" : $"Cita: {model.Appointment}",
             $"Dirección: {model.Address}",
-            model.Total is null ? "" : $"Pagas al recibir la visita: {model.Total}",
+            model.Total is null ? "" : $"{(model.IsEquipment ? "Total de tu compra" : "Pagas al recibir la visita")}: {model.Total}",
         }.Where(l => l.Length > 0)),
         $"{EmailContent.OrderReceivedButton}:\n{model.OrderLink}",
         EmailContent.OrderReceivedCancelNote(model.Appointment is not null));
@@ -57,11 +57,11 @@ internal static class EmailText
             $"Orden: {model.OrderNumber}",
             $"Cliente: {model.CustomerName}",
             $"Celular: {model.Phone}",
-            $"Marca: {model.Brand}",
-            $"Síntomas: {model.Symptoms}",
+            model.Equipment is null ? $"Marca: {model.Brand}" : $"Equipos: {model.Equipment}",
+            model.Equipment is null ? $"Síntomas: {model.Symptoms}" : "",
             $"Dirección: {model.Address}",
             model.Appointment is null ? "" : $"Cita: {model.Appointment}",
-            model.Total is null ? "" : $"Cobro de la visita: {model.Total}",
+            model.Total is null ? "" : $"{(model.Equipment is null ? "Cobro de la visita" : "Total")}: {model.Total}",
         }.Where(l => l.Length > 0)),
         $"{EmailContent.NewOrderButton}:\n{model.PanelLink}");
 

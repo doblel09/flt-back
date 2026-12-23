@@ -603,6 +603,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.Property<bool>("StockRestored")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("TermsAcceptedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -638,6 +641,42 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Orders", "public");
+                });
+
+            modelBuilder.Entity("Flt.Domain.Orders.OrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("InstallMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("OrderLines", "public");
                 });
 
             modelBuilder.Entity("Flt.Domain.Orders.OrderNote", b =>
@@ -941,6 +980,15 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Flt.Domain.Orders.OrderLine", b =>
+                {
+                    b.HasOne("Flt.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

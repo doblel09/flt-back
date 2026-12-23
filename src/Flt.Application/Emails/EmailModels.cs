@@ -54,6 +54,9 @@ public sealed record OrderReceivedModel : IEmailModel
     /// <summary>«RD$1,420». Vacío si no hubo cobro.</summary>
     public string? Total { get; init; }
 
+    /// <summary>021: una compra de equipos no se paga al recibir la visita; el pago inicial se acuerda después.</summary>
+    public bool IsEquipment { get; init; }
+
     /// <summary>El enlace para ver la orden (013), armado con el código de seguimiento.</summary>
     public required string OrderLink { get; init; }
 
@@ -112,6 +115,9 @@ public sealed record NewOrderModel : IEmailModel
     public required string Brand { get; init; }
 
     public required string Symptoms { get; init; }
+
+    /// <summary>021: en una compra de equipos, los equipos pedidos («2 × Videoportero»). Con ello el correo no muestra marca ni síntomas.</summary>
+    public string? Equipment { get; init; }
 
     public required string Address { get; init; }
 

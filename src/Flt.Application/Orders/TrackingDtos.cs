@@ -14,4 +14,5 @@ public sealed record TrackingAppointmentDto(
 /// </summary>
 public sealed record TrackingDto(
     string Number, string Status, string Service, string Brand, string Address, string City, decimal? Total, string PaymentMethod,
-    DateTime CreatedAt, TrackingAppointmentDto? Appointment, bool CanCancel, string? WhatsApp);
+    DateTime CreatedAt, TrackingAppointmentDto? Appointment, bool CanCancel, string? WhatsApp,
+    string Type = "Repair", IReadOnlyList<OrderLineDto>? Lines = null, decimal? DistanceKm = null, decimal? DistanceFee = null);

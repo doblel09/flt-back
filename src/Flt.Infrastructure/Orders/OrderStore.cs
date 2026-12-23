@@ -1,5 +1,6 @@
 using Flt.Application.Orders;
 using Flt.Domain.Agenda;
+using Flt.Domain.Catalog;
 using Flt.Domain.Orders;
 using Flt.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +83,65 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
 
     public async Task RemoveNotesAsync(Guid orderId, CancellationToken cancellationToken)
         => db.OrderNotes.RemoveRange(await db.OrderNotes.Where(n => n.OrderId == orderId).ToListAsync(cancellationToken));
+
+    public void AddLine(OrderLine line) => db.OrderLines.Add(line);
+
+    public async Task<IReadOnlyList<OrderLine>> ListLinesAsync(Guid orderId, CancellationToken cancellationToken)
+        => (await db.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId).ToListAsync(cancellationToken)).OrderBy(l => l.ProductName).ThenBy(l => l.Id).ToList();
+
+    public async Task<IReadOnlyList<Product>> ListProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+        => ids.Count == 0 ? [] : await db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(cancellationToken);
+
+    public async Task<Guid?> DeductStockAsync(IReadOnlyList<(Guid ProductId, int Quantity)> lines, CancellationToken cancellationToken)
+    {
+        // Siempre en el mismo orden: dos órdenes con los mismos productos no se esperan una a la otra en círculo.
+        foreach (var (productId, quantity) in lines.OrderBy(l => l.ProductId))
+        {
+            // Un solo UPDATE condicionado: baja solo si alcanza, sin leer antes, así dos órdenes a la vez nunca pasan de la existencia.
+            var rows = await db.Products.Where(p => p.Id == productId && p.Stock >= quantity)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock - quantity), cancellationToken);
+            if (rows == 0) return productId;
+        }
+
+        return null;
+    }
+
+    public async Task<Guid?> SaveDeductingStockAsync(IReadOnlyList<(Guid ProductId, int Quantity)> lines, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (await DeductStockAsync(lines, cancellationToken) is { } lacking) return lacking; // al salir sin confirmar, la transacción se deshace
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return null;
+    }
+
+    public async Task SaveRestoringStockAsync(Order order, CancellationToken cancellationToken)
+    {
+        if (!order.IsEquipment)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var orderId = order.Id;
+        // La marca se pone primero y con condición: quien la pone es el único que devuelve la existencia.
+        var marked = await db.Orders.Where(o => o.Id == orderId && !o.StockRestored)
+            .ExecuteUpdateAsync(s => s.SetProperty(o => o.StockRestored, true), cancellationToken);
+        if (marked == 1)
+        {
+            foreach (var line in (await db.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId).ToListAsync(cancellationToken)).OrderBy(l => l.ProductId))
+            {
+                var productId = line.ProductId;
+                var quantity = line.Quantity;
+                await db.Products.Where(p => p.Id == productId)
+                    .ExecuteUpdateAsync(s => s.SetProperty(p => p.Stock, p => p.Stock + quantity), cancellationToken);
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
 
     public Task SaveAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }

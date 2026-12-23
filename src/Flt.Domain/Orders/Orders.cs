@@ -1,6 +1,7 @@
 namespace Flt.Domain.Orders;
 
-public enum OrderType { Repair }
+/// <summary>Repair: reparación con visita de evaluación (012). Equipment: compra de equipos con instalación (021).</summary>
+public enum OrderType { Repair, Equipment }
 
 public enum OrderStatus { Pending, Confirmed, Evaluated, Closed, Cancelled }
 
@@ -94,6 +95,11 @@ public sealed class Order
     /// <summary>Cuándo se borraron los datos del cliente (SEG-07, SEG-08). Vacío si todavía están.</summary>
     public DateTime? DataErasedAtUtc { get; private set; }
 
+    /// <summary>EQU-05: la existencia de las líneas ya volvió al inventario. Solo vuelve una vez.</summary>
+    public bool StockRestored { get; private set; }
+
+    public bool IsEquipment => Type == OrderType.Equipment;
+
     public bool IsOpen => Status is OrderStatus.Pending or OrderStatus.Confirmed or OrderStatus.Evaluated;
 
     public bool IsDataErased => DataErasedAtUtc.HasValue;
@@ -133,6 +139,18 @@ public sealed class Order
         ClosedAtUtc = nowUtc;
     }
 
+    /// <summary>021: la orden de equipos no lleva tarifa base (BaseFee 0 si se midió la distancia) y su total es el de las líneas más la distancia.</summary>
+    public static Order CreateEquipment(
+        Guid id, int number, OrderChannel channel, Guid customerId, string address, string city, string? reference, double latitude, double longitude,
+        decimal? distanceKm, decimal? distanceFee, decimal? total, PaymentMethod paymentMethod, string termsVersion, string trackingCode, DateTime nowUtc)
+        => new()
+        {
+            Id = id, Number = number, Type = OrderType.Equipment, Status = OrderStatus.Pending, Channel = channel, CustomerId = customerId,
+            Address = address, City = city, Reference = reference, Latitude = latitude, Longitude = longitude,
+            DistanceKm = distanceKm, BaseFee = distanceKm is null ? null : 0m, DistanceFee = distanceFee, Total = total, PaymentMethod = paymentMethod,
+            TermsAcceptedAtUtc = nowUtc, TermsVersion = termsVersion, TrackingCode = trackingCode, CreatedAtUtc = nowUtc,
+        };
+
     public static Order CreateRepair(
         Guid id, int number, OrderChannel channel, Guid customerId, string address, string city, string? reference, double latitude, double longitude,
         decimal? distanceKm, decimal? baseFee, decimal? distanceFee, decimal? total, PaymentMethod paymentMethod, string termsVersion, string trackingCode, DateTime nowUtc)
@@ -143,6 +161,33 @@ public sealed class Order
             DistanceKm = distanceKm, BaseFee = baseFee, DistanceFee = distanceFee, Total = total, PaymentMethod = paymentMethod,
             TermsAcceptedAtUtc = nowUtc, TermsVersion = termsVersion, TrackingCode = trackingCode, CreatedAtUtc = nowUtc,
         };
+}
+
+/// <summary>
+/// Una línea de la orden de equipos (021): el producto, cuántas unidades, el precio del momento y el nombre tal como se vio.
+/// Cambiar el producto después no cambia lo que el cliente ordenó.
+/// </summary>
+public sealed class OrderLine
+{
+    // Para EF Core.
+    private OrderLine() { }
+
+    public Guid Id { get; private set; }
+    public Guid OrderId { get; private set; }
+    public Guid ProductId { get; private set; }
+    public string ProductName { get; private set; } = "";
+    public int Quantity { get; private set; }
+
+    /// <summary>En pesos dominicanos, por unidad, al momento de ordenar.</summary>
+    public decimal UnitPrice { get; private set; }
+
+    /// <summary>Minutos de instalación por unidad al momento de ordenar.</summary>
+    public int InstallMinutes { get; private set; }
+
+    public decimal Subtotal => UnitPrice * Quantity;
+
+    public static OrderLine Create(Guid orderId, Guid productId, string productName, int quantity, decimal unitPrice, int installMinutes)
+        => new() { Id = Guid.NewGuid(), OrderId = orderId, ProductId = productId, ProductName = productName, Quantity = quantity, UnitPrice = unitPrice, InstallMinutes = installMinutes };
 }
 
 /// <summary>Lo propio de una reparación: marca, modelo, síntomas y tipo de inmueble. Una por orden.</summary>

@@ -48,7 +48,11 @@ public interface IAgendaService
     /// Convierte el apartado en una cita Pendiente (CIT-06). Si el apartado venció y la hora ya se ocupó, falla con
     /// HORA_NO_DISPONIBLE y otras horas (BOT-07). Lo usa la solicitud de reparación (012).
     /// </summary>
-    Task<AppointmentDto> ConfirmHoldAsync(Guid holdId, Guid? orderId, CancellationToken cancellationToken);
+    /// <remarks>
+    /// <paramref name="requiredMinutes"/> (021): la duración que necesita la orden; un apartado más corto falla con HORA_NO_DISPONIBLE.
+    /// <paramref name="beforeSave"/> corre dentro de la transacción de la hora, justo antes de guardar: si lanza, no se guarda nada (todo o nada).
+    /// </remarks>
+    Task<AppointmentDto> ConfirmHoldAsync(Guid holdId, Guid? orderId, CancellationToken cancellationToken, int? requiredMinutes = null, Func<CancellationToken, Task>? beforeSave = null);
 
     /// <summary>CIT-08: mueve la cita pendiente a otra hora de las ofrecidas y la aparta 24 horas para el cliente.</summary>
     Task<AppointmentDto> ProposeAsync(Guid orderId, string? date, string? start, CancellationToken cancellationToken);

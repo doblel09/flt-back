@@ -15,12 +15,17 @@ public sealed record NoteDto(Guid Id, string Text, string Author, DateTime Creat
 
 public sealed record PaymentDto(Guid Id, decimal Amount, string Method, DateTime CreatedAt);
 
-/// <summary>El detalle de la orden para el equipo (diseño panel-orden-detalle). Aquí sí van las notas internas y los datos del cliente.</summary>
+/// <summary>
+/// El detalle de la orden para el equipo (diseño panel-orden-detalle). Aquí sí van las notas internas y los datos del cliente.
+/// <c>Type</c> es Repair o Equipment; en una compra de equipos <c>Lines</c> trae los equipos con el precio del momento, <c>BaseFee</c> es 0 y
+/// <c>Total</c> = líneas + <c>DistanceFee</c>.
+/// </summary>
 public sealed record OrderDetailDto(
     Guid Id, string Number, string Status, string Service, string Brand, string? Model, IReadOnlyList<string> Symptoms, string? Description, string PropertyType,
     PanelCustomerDto Customer, string Address, string City, string? Reference, double Latitude, double Longitude,
     decimal? DistanceKm, decimal? BaseFee, decimal? DistanceFee, decimal? Total, string PaymentMethod,
-    PanelAppointmentDto? Appointment, IReadOnlyList<string> PhotoUrls, IReadOnlyList<NoteDto> Notes, IReadOnlyList<PaymentDto> Payments, DateTime CreatedAt, DateTime? DataErasedAt = null);
+    PanelAppointmentDto? Appointment, IReadOnlyList<string> PhotoUrls, IReadOnlyList<NoteDto> Notes, IReadOnlyList<PaymentDto> Payments, DateTime CreatedAt, DateTime? DataErasedAt = null,
+    string Type = "Repair", IReadOnlyList<OrderLineDto>? Lines = null);
 
 public sealed record RejectAppointmentRequest(string? Reason);
 

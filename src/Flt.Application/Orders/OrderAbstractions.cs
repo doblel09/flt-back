@@ -1,4 +1,5 @@
 using Flt.Domain.Agenda;
+using Flt.Domain.Catalog;
 using Flt.Domain.Orders;
 
 namespace Flt.Application.Orders;
@@ -58,6 +59,30 @@ public interface IOrderStore
     Task RemoveNotesAsync(Guid orderId, CancellationToken cancellationToken);
 
 
+    // ---- 021: compra con instalación ----
+
+    void AddLine(OrderLine line);
+
+    Task<IReadOnlyList<OrderLine>> ListLinesAsync(Guid orderId, CancellationToken cancellationToken);
+
+    /// <summary>Los productos sin seguimiento de cambios, para leer su precio, existencia y minutos de instalación.</summary>
+    Task<IReadOnlyList<Product>> ListProductsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// EQU-05: baja la existencia con un UPDATE condicionado por producto, dentro de la transacción en curso. Devuelve el primer producto
+    /// que no alcanza (sin seguir) o null si todo bajó; quien llama decide deshacer.
+    /// </summary>
+    Task<Guid?> DeductStockAsync(IReadOnlyList<(Guid ProductId, int Quantity)> lines, CancellationToken cancellationToken);
+
+    /// <summary>Guarda la orden y baja la existencia en una sola transacción (sin cita). Devuelve el producto que no alcanzó, y entonces no guarda nada.</summary>
+    Task<Guid?> SaveDeductingStockAsync(IReadOnlyList<(Guid ProductId, int Quantity)> lines, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// EQU-05: guarda los cambios de la orden y, si es de equipos y no se había hecho, devuelve su existencia. Una sola vez: la marca se
+    /// pone con un UPDATE condicionado en la misma transacción, así dos cancelaciones a la vez no devuelven dos veces.
+    /// </summary>
+    Task SaveRestoringStockAsync(Order order, CancellationToken cancellationToken);
+
     Task SaveAsync(CancellationToken cancellationToken);
 }
 
@@ -96,6 +121,12 @@ public interface IRepairService
     Task<OrderCreatedDto> CreateAsync(CreateRepairRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken);
 }
 
+public interface IEquipmentOrderService
+{
+    /// <summary>EQU-02 a EQU-05: crea la orden de equipos con su cliente, sus líneas, su cita y la existencia ya reservada. Todo o nada.</summary>
+    Task<OrderCreatedDto> CreateAsync(CreateEquipmentOrderRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken);
+}
+
 public interface ITrackingService
 {
     /// <summary>La orden de ese enlace privado. Si el código no existe, no se da ninguna pista (SEG-01).</summary>
@@ -112,6 +143,10 @@ public interface ITrackingService
 public static class OrderTexts
 {
     public const string RepairService = "Evaluación de intercomunicador";
+
+    public const string EquipmentService = "Compra de equipos con instalación";
+
+    public static string ServiceOf(Order order) => order.IsEquipment ? EquipmentService : RepairService;
 
     /// <summary>«Miércoles 23, 11:00 a. m.», en hora de Santo Domingo.</summary>
     public static string AppointmentText(DateTime startUtc)

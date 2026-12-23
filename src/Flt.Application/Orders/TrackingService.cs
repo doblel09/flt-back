@@ -31,14 +31,15 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
         {
             appointment.AcceptProposal(now);
             order.Confirm();
+            await orders.SaveAsync(cancellationToken);
         }
         else
         {
             appointment.DeclineProposal();
             order.Cancel(clock.UtcNow.UtcDateTime);
+            await orders.SaveRestoringStockAsync(order, cancellationToken); // EQU-05
         }
 
-        await orders.SaveAsync(cancellationToken);
         return await ToDtoAsync(order, appointment, cancellationToken);
     }
 
@@ -56,7 +57,7 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
 
         appointment.Cancel();
         order.Cancel(clock.UtcNow.UtcDateTime);
-        await orders.SaveAsync(cancellationToken);
+        await orders.SaveRestoringStockAsync(order, cancellationToken); // EQU-05
         return await ToDtoAsync(order, appointment, cancellationToken);
     }
 
@@ -95,9 +96,13 @@ public sealed class TrackingService(IOrderStore orders, ISettingsStore settings,
 
         // El WhatsApp solo se ofrece cuando ya no se puede cancelar desde la pantalla.
         var whatsApp = visit is not null && !canCancel ? await WhatsAppAsync(cancellationToken) : null;
+        var lines = order.IsEquipment
+            ? (await orders.ListLinesAsync(order.Id, cancellationToken)).Select(l => new OrderLineDto(l.ProductName, l.Quantity, l.UnitPrice, l.Subtotal)).ToList()
+            : [];
         return new TrackingDto(
-            RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.RepairService, repair?.BrandName ?? "",
-            order.Address, order.City, order.Total, order.PaymentMethod.ToString(), DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc), visit, canCancel, whatsApp);
+            RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.ServiceOf(order), repair?.BrandName ?? "",
+            order.Address, order.City, order.Total, order.PaymentMethod.ToString(), DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc), visit, canCancel, whatsApp,
+            order.Type.ToString(), lines, order.DistanceKm, order.DistanceFee);
     }
 
     private async Task<string?> WhatsAppAsync(CancellationToken cancellationToken)
