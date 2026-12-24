@@ -52,15 +52,17 @@ public sealed class SkiaImageSanitizer : IImageSanitizer
         var height = swap ? source.Width : source.Height;
         var result = new SKBitmap(width, height, source.ColorType, source.AlphaType);
         using var canvas = new SKCanvas(result);
+        // Cada matriz lleva el punto (x, y) de la foto original al de la imagen de salida, de ancho "width" y alto "height".
+        // SKMatrix(scaleX, skewX, transX, skewY, scaleY, transY, 0, 0, 1): x' = scaleX*x + skewX*y + transX; y' = skewY*x + scaleY*y + transY.
         canvas.Concat(origin switch
         {
-            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, width, 0, 1, 0, 0, 0, 1),
-            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, width, 0, -1, height, 0, 0, 1),
-            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, height, 0, 0, 1),
-            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
-            SKEncodedOrigin.RightTop => new SKMatrix(0, 1, 0, -1, 0, width, 0, 0, 1),
-            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, height, -1, 0, width, 0, 0, 1),
-            _ => new SKMatrix(0, -1, height, 1, 0, 0, 0, 0, 1), // LeftBottom
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, width, 0, 1, 0, 0, 0, 1),           // (w - x, y)
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, width, 0, -1, height, 0, 0, 1),  // (w - x, h - y)
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, height, 0, 0, 1),        // (x, h - y)
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),                 // (y, x)
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, width, 1, 0, 0, 0, 0, 1),           // (w - y, x): 90° horario
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, width, -1, 0, height, 0, 0, 1),  // (w - y, h - x)
+            _ => new SKMatrix(0, 1, 0, -1, 0, height, 0, 0, 1),                                 // LeftBottom (y, h - x): 90° antihorario
         });
         using var sourceImage = SKImage.FromBitmap(source);
         canvas.DrawImage(sourceImage, 0, 0, new SKSamplingOptions(), null);

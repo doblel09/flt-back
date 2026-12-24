@@ -261,6 +261,39 @@ public class FilesTests : FilesTestBase
     }
 
     [Fact]
+    public async Task IMG_06_a_phone_photo_taken_upright_is_stored_upright_and_without_exif()
+    {
+        using var api = Create();
+        // 48×32 con EXIF "RightTop" (la del celular en vertical): rojo arriba-izq, azul abajo-izq, en la foto original.
+        using var source = new SKBitmap(48, 32);
+        source.Erase(new SKColor(128, 128, 128));
+        using (var canvas = new SKCanvas(source))
+        {
+            using var red = new SKPaint { Color = new SKColor(230, 20, 20) };
+            using var blue = new SKPaint { Color = new SKColor(20, 20, 230) };
+            canvas.DrawRect(0, 0, 16, 16, red);
+            canvas.DrawRect(0, 16, 16, 16, blue);
+        }
+
+        using var image = SKImage.FromBitmap(source);
+        var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, 100).ToArray();
+        byte[] payload = [.. "Exif\0\0"u8.ToArray(), (byte)'I', (byte)'I', 0x2A, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0];
+        var length = payload.Length + 2;
+        byte[] withExif = [.. jpeg[..2], 0xFF, 0xE1, (byte)(length >> 8), (byte)(length & 0xFF), .. payload, .. jpeg[2..]];
+
+        await UploadOk(api.Client, withExif);
+
+        using var stored = SKBitmap.Decode(api.Storage.Objects.Values.Single());
+        Assert.Equal(32, stored.Width); // al girar 90° horario el ancho y el alto se cambian
+        Assert.Equal(48, stored.Height);
+        var topRight = stored.GetPixel(32 - 8, 8); // el rojo (arriba-izq) pasa a arriba-der
+        var topLeft = stored.GetPixel(8, 8);       // el azul (abajo-izq) pasa a arriba-izq
+        Assert.True(topRight.Red > 180 && topRight.Blue < 90, $"Arriba-derecha debía ser roja y fue {topRight}.");
+        Assert.True(topLeft.Blue > 180 && topLeft.Red < 90, $"Arriba-izquierda debía ser azul y fue {topLeft}.");
+        Assert.False(api.Storage.Objects.Values.Single().AsSpan().IndexOf("Exif"u8) >= 0);
+    }
+
+    [Fact]
     public async Task IMG_04_the_stored_content_type_is_the_real_one_and_the_size_is_the_stored_size()
     {
         using var api = Create();
