@@ -40,13 +40,14 @@ public sealed class CatalogService(IProductStore store, IFileStorage storage, St
             .Where(p => area == Area.Electronics ? p.IsPublicElectronics : p.IsPublicIntercom) // los repuestos (020) nunca se muestran al público
             .Where(p => categories.Count == 0 || (p.Category is { } c && categories.Contains(c)))
             .Where(p => usages.Count == 0 || (p.Usage is { } u && usages.Contains(u)))
-            .Where(p => search.BrandId is null || p.BrandId == search.BrandId)
+            .Where(p => search.BrandId is null || area == Area.Electronics || p.BrandId == search.BrandId)
             .Where(p => search.MinPrice is null || p.Price >= search.MinPrice)
             .Where(p => search.MaxPrice is null || p.Price <= search.MaxPrice)
             // Sin tipos marcados, el producto sirve para cualquier inmueble.
             .Where(p => propertyType is null || area == Area.Electronics || p.PropertyTypes.Count == 0 || p.PropertyTypes.Contains(propertyType.Value))
             .Where(p => string.IsNullOrEmpty(query) || p.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                        || (p.Model?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false))
+                        || (p.Model?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false)
+                        || (p.BrandName?.Contains(query, StringComparison.CurrentCultureIgnoreCase) ?? false))
             .ToList();
 
         var brands = (await store.ListBrandsAsync(products.Where(p => p.BrandId.HasValue).Select(p => p.BrandId!.Value).Distinct().ToList(), cancellationToken))

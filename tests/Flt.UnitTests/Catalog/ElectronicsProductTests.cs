@@ -10,6 +10,28 @@ public class ElectronicsProductTests
         Area.Electronics, "Laptop de prueba", "X1", ProductCategory.Laptop, null, 32000m, 1, 0, true, "Descripción corta", null, [], usage, condition);
 
     [Fact]
+    public void TIE_10_an_electronic_keeps_its_typed_brand_trimmed()
+    {
+        var product = Product.Create(Valid() with { BrandName = "  Marca  Ficticia " }, DateTime.UtcNow);
+
+        Assert.Equal("Marca Ficticia", product.BrandName);
+        Assert.Null(product.BrandId);
+    }
+
+    [Fact]
+    public void TIE_10_the_brand_has_up_to_50_letters_and_no_settings_brand_id()
+    {
+        Assert.Empty(Product.Validate(Valid() with { BrandName = new string('m', 50) }));
+        Assert.Equal(["brandName"], Product.Validate(Valid() with { BrandName = new string('m', 51) }));
+        Assert.Equal(["brandId"], Product.Validate(Valid() with { BrandId = Guid.NewGuid() }));
+    }
+
+    [Fact]
+    public void TIE_10_intercom_rejects_a_typed_brand()
+        => Assert.Equal(["brandName"], Product.Validate(new ProductInput(
+            Area.Intercom, "Videoportero", null, ProductCategory.VideoIntercom, null, 6500m, 1, 60, true, null, null, [], null, null, "Marca")));
+
+    [Fact]
     public void TIE_06_a_new_electronic_without_condition_is_valid()
         => Assert.Empty(Product.Validate(Valid()));
 

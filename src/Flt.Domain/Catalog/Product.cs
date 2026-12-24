@@ -11,7 +11,7 @@ public enum ProductUsage { New, Used }
 /// <summary>Un dato del producto que no vale, o que el área no admite.</summary>
 public sealed record ProductInput(
     Area? Area, string? Name, string? Model, ProductCategory? Category, Guid? BrandId, decimal? Price, int? Stock, int? InstallMinutes,
-    bool? IsActive, string? Description, string? Includes, IReadOnlyList<PropertyType> PropertyTypes, ProductUsage? Usage, string? Condition);
+    bool? IsActive, string? Description, string? Includes, IReadOnlyList<PropertyType> PropertyTypes, ProductUsage? Usage, string? Condition, string? BrandName = null);
 
 /// <summary>
 /// Un producto del catálogo (EQU-01, EQU-08). Sirve a las dos áreas: los campos de electrónicos (uso y condición) existen
@@ -25,6 +25,7 @@ public sealed class Product
     public const int MaxDescriptionLength = 1000;
     public const int MaxIncludesLength = 500;
     public const int MaxConditionLength = 200;
+    public const int MaxBrandNameLength = 50;
     public const int MaxPhotos = 6;
     public const decimal MaxPrice = 99_999_999m;
     public const int MaxStock = 100_000;
@@ -38,7 +39,11 @@ public sealed class Product
     public string Name { get; private set; } = "";
     public string? Model { get; private set; }
     public ProductCategory? Category { get; private set; }
+    /// <summary>Solo intercomunicación: una marca de Ajustes.</summary>
     public Guid? BrandId { get; private set; }
+
+    /// <summary>Solo electrónicos (TIE-10): la marca la escribe quien guarda el producto.</summary>
+    public string? BrandName { get; private set; }
     public decimal Price { get; private set; }
     public int Stock { get; private set; }
     public int InstallMinutes { get; private set; }
@@ -70,6 +75,7 @@ public sealed class Product
         {
             if (input.Category is null || !Enum.IsDefined(input.Category.Value) || IsElectronicsCategory(input.Category.Value)) invalid.Add("category");
             if (input.Usage is not null || !string.IsNullOrWhiteSpace(input.Condition)) invalid.Add("usage");
+            if (!string.IsNullOrWhiteSpace(input.BrandName)) invalid.Add("brandName"); // la marca escrita es de electrónicos
         }
         else if (input.Area == Domain.Area.Electronics)
         {
@@ -79,6 +85,8 @@ public sealed class Product
             else if (input.Usage == ProductUsage.Used && string.IsNullOrWhiteSpace(input.Condition)) invalid.Add("condition");
             else if (input.Usage == ProductUsage.New && !string.IsNullOrWhiteSpace(input.Condition)) invalid.Add("condition");
             if (input.InstallMinutes is not null and not 0) invalid.Add("installMinutes"); // la instalación es solo de equipos
+            if (input.BrandId is not null) invalid.Add("brandId"); // las marcas de Ajustes son de intercomunicación
+            if (Clean(input.BrandName)?.Length > MaxBrandNameLength) invalid.Add("brandName");
         }
 
         if (input.Price is null or < 0 or > MaxPrice || decimal.Round(input.Price.Value, 2) != input.Price) invalid.Add("price");
@@ -116,6 +124,7 @@ public sealed class Product
         Model = Clean(input.Model);
         Category = input.Category;
         BrandId = input.BrandId;
+        BrandName = Clean(input.BrandName);
         Price = input.Price!.Value;
         Stock = input.Stock!.Value;
         InstallMinutes = input.InstallMinutes!.Value;

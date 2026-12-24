@@ -13,7 +13,7 @@ internal sealed class ProductMapper(IFileStorage storage, StorageOptions options
         => new(file.Id, storage.CreateReadUrl(file.Key, TimeSpan.FromSeconds(options.UrlTtlSeconds)));
 
     private static string? BrandName(Product p, IReadOnlyDictionary<Guid, Brand> brands)
-        => p.BrandId is { } id && brands.TryGetValue(id, out var brand) ? brand.Name : null;
+        => p.BrandName ?? (p.BrandId is { } id && brands.TryGetValue(id, out var brand) ? brand.Name : null);
 
     private static string? CategoryName(Product p) => p.Category is { } c ? Product.CategoryName(c) : null;
 

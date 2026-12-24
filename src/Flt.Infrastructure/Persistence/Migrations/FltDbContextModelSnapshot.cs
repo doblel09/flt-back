@@ -207,6 +207,10 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("BrandId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("BrandName")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("Category")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");

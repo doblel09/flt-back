@@ -321,6 +321,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.PropertyTypesText).HasColumnName("PropertyTypes").HasMaxLength(48).IsRequired();
             e.Property(x => x.Usage).HasConversion<string>().HasMaxLength(8);
             e.Property(x => x.Condition).HasMaxLength(Product.MaxConditionLength);
+            e.Property(x => x.BrandName).HasMaxLength(Product.MaxBrandNameLength);
             e.Ignore(x => x.PropertyTypes);
             e.Ignore(x => x.IsAvailable);
             e.Ignore(x => x.IsPublicIntercom);

@@ -29,4 +29,4 @@ public sealed record ProductAdminDto(
 /// <summary>Crear o editar. Los números llevan «?» para que, si faltan, se marque el campo y no se tome un 0.</summary>
 public sealed record SaveProductRequest(
     string? Area, string? Name, string? Model, string? Category, Guid? BrandId, decimal? Price, int? Stock, int? InstallMinutes, bool? IsActive,
-    string? Description, string? Includes, IReadOnlyList<string>? PropertyTypes, string? Usage, string? Condition, IReadOnlyList<Guid>? PhotoIds);
+    string? Description, string? Includes, IReadOnlyList<string>? PropertyTypes, string? Usage, string? Condition, IReadOnlyList<Guid>? PhotoIds, string? BrandName = null);

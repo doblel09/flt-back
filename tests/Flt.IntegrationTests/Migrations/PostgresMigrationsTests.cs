@@ -102,6 +102,24 @@ public class PostgresMigrationsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TIE_10_the_brand_migration_moves_the_settings_brand_of_electronics_to_text_and_leaves_intercom_alone()
+    {
+        await using (var before = NewFltContext())
+            await before.GetService<IMigrator>().MigrateAsync("20261224172134_AddPickupPointLocation");
+        await Exec("INSERT INTO public.\"Brands\" (\"Id\", \"Name\", \"NormalizedName\", \"IsActive\") VALUES ('11111111-1111-1111-1111-111111111111', 'Kocom', 'kocom', true)");
+        const string columns = "\"Id\", \"Area\", \"Name\", \"Category\", \"BrandId\", \"Price\", \"Stock\", \"InstallMinutes\", \"IsActive\", \"PropertyTypes\", \"Usage\", \"CreatedAtUtc\"";
+        await Exec($"INSERT INTO public.\"Products\" ({columns}) VALUES " +
+                   "(gen_random_uuid(), 'Electronics', 'Telefono ficticio', 'Mobile', '11111111-1111-1111-1111-111111111111', 100, 1, 0, true, '', 'New', now()), " +
+                   "(gen_random_uuid(), 'Electronics', 'Consola ficticia', 'Console', NULL, 100, 1, 0, true, '', 'New', now()), " +
+                   "(gen_random_uuid(), 'Intercom', 'Videoportero ficticio', 'VideoIntercom', '11111111-1111-1111-1111-111111111111', 100, 1, 60, true, '', NULL, now())");
+
+        await using (var after = NewFltContext()) await after.Database.MigrateAsync();
+
+        Assert.Equal(["Consola ficticia|null|null", "Telefono ficticio|Kocom|null", "Videoportero ficticio|null|11111111-1111-1111-1111-111111111111"],
+            await Query("SELECT \"Name\" || '|' || COALESCE(\"BrandName\", 'null') || '|' || COALESCE(\"BrandId\"::text, 'null') FROM public.\"Products\" ORDER BY \"Name\""));
+    }
+
+    [Fact]
     public async Task Identity_migrations_apply_to_an_empty_database_without_errors()
     {
         await using var db = NewIdentityContext();

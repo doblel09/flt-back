@@ -11,9 +11,10 @@ public class ElectronicsTests : CatalogTestBase
     private const string Shop = "/v1/products?area=Electronics";
 
     private static Dictionary<string, object?> Electronic(string name = "Laptop Lenovo", string usage = "New", string? condition = null, bool isActive = true,
-        decimal price = 32000m, int stock = 1, string? category = "Laptop", Guid? brandId = null)
+        decimal price = 32000m, int stock = 1, string? category = "Laptop", Guid? brandId = null, string? brandName = null)
     {
         var body = Body(name, price: price, stock: stock, isActive: isActive, brandId: brandId, area: "Electronics");
+        if (brandName is not null) body["brandName"] = brandName;
         body["category"] = category;
         body["usage"] = usage;
         body["condition"] = condition;
@@ -169,16 +170,124 @@ public class ElectronicsTests : CatalogTestBase
     public async Task The_shop_filters_by_category_brand_price_and_text()
     {
         using var api = Create();
-        var kocom = await BrandId(api, "Kocom");
         await CreateProduct(api, Electronic("Laptop barata", price: 1000m, category: "Laptop"), Seller);
-        await CreateProduct(api, Electronic("iPhone", price: 9000m, category: "Mobile", brandId: kocom), Seller);
+        await CreateProduct(api, Electronic("iPhone", price: 9000m, category: "Mobile", brandName: "Marca Ficticia"), Seller);
         await CreateProduct(api, Electronic("Mando", price: 3000m, category: "Accessory"), Seller);
 
         Assert.Equal(["iPhone"], Names(await Json(await Shopfront(api, "&category=Mobile"))));
         Assert.Equal(["Laptop barata", "Mando"], Names(await Json(await Shopfront(api, "&category=Laptop,Accessory"))));
-        Assert.Equal(["iPhone"], Names(await Json(await Shopfront(api, $"&brandId={kocom}"))));
         Assert.Equal(["Mando"], Names(await Json(await Shopfront(api, "&minPrice=2000&maxPrice=3000"))));
         Assert.Equal(["Laptop barata"], Names(await Json(await Shopfront(api, "&q=barata"))));
+    }
+
+    // --- TIE-10: la marca la escribe quien guarda el electrónico ---
+
+    [Fact]
+    public async Task TIE_10_an_electronic_saves_a_typed_brand_trimmed_and_an_empty_one_is_none()
+    {
+        using var api = Create();
+
+        var withBrand = await CreateProduct(api, Electronic("Con marca", brandName: "  Marca   Ficticia "), Seller);
+        var without = await CreateProduct(api, Electronic("Sin marca"), Seller);
+        var blank = await CreateProduct(api, Electronic("En blanco", brandName: "   "), Seller);
+
+        Assert.Equal("Marca Ficticia", withBrand.GetProperty("brandName").GetString());
+        Assert.Equal(JsonValueKind.Null, withBrand.GetProperty("brandId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, without.GetProperty("brandName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, blank.GetProperty("brandName").ValueKind);
+    }
+
+    [Fact]
+    public async Task TIE_10_the_brand_can_be_edited_and_cleared_and_the_change_is_in_the_history()
+    {
+        using var api = Create();
+        var id = IdOf(await CreateProduct(api, Electronic(brandName: "Marca Uno"), Seller));
+
+        var edited = await Json(await Send(api, HttpMethod.Put, $"{Panel}/{id}", Electronic(brandName: "Marca Dos"), Seller));
+        var cleared = await Json(await Send(api, HttpMethod.Put, $"{Panel}/{id}", Electronic(), Seller));
+        var entries = await Query(api, db => db.AuditEntries.Where(a => a.EntityType == "Product" && a.EntityId == id.ToString() && a.Action == "Updated.BrandName").ToListAsync());
+
+        Assert.Equal("Marca Dos", edited.GetProperty("brandName").GetString());
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("brandName").ValueKind);
+        Assert.Equal(2, entries.Count);
+    }
+
+    [Fact]
+    public async Task TIE_10_a_brand_of_51_letters_is_rejected_and_50_is_saved()
+    {
+        using var api = Create();
+
+        var tooLong = await Send(api, HttpMethod.Post, Panel, Electronic(brandName: new string('m', 51)), Seller);
+        var limit = await Send(api, HttpMethod.Post, Panel, Electronic(brandName: new string('m', 50)), Seller);
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Equal("PRODUCTO_INVALIDO", await Code(tooLong));
+        Assert.Equal(["brandName"], await Fields(tooLong));
+        Assert.Equal(HttpStatusCode.Created, limit.StatusCode);
+    }
+
+    [Fact]
+    public async Task TIE_10_an_electronic_rejects_a_settings_brand_id_even_if_it_exists()
+    {
+        using var api = Create();
+        var kocom = await BrandId(api, "Kocom");
+
+        var create = await Send(api, HttpMethod.Post, Panel, Electronic(brandId: kocom), Seller);
+        var id = IdOf(await CreateProduct(api, Electronic(), Seller));
+        var edit = await Send(api, HttpMethod.Put, $"{Panel}/{id}", Electronic(brandId: kocom), Seller);
+
+        foreach (var response in new[] { create, edit })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Equal("PRODUCTO_INVALIDO", await Code(response));
+            Assert.Equal(["brandId"], await Fields(response));
+        }
+    }
+
+    [Fact]
+    public async Task TIE_10_intercom_keeps_its_settings_brand_and_rejects_a_typed_one()
+    {
+        using var api = Create();
+        var kocom = await BrandId(api, "Kocom");
+        var typed = Body("Videoportero");
+        typed["brandName"] = "Marca Ficticia";
+
+        var created = await CreateProduct(api, Body("Videoportero", brandId: kocom));
+        var rejected = await Send(api, HttpMethod.Post, Panel, typed);
+
+        Assert.Equal("Kocom", created.GetProperty("brandName").GetString());
+        Assert.Equal(kocom, created.GetProperty("brandId").GetGuid());
+        Assert.Equal(["brandName"], await Fields(rejected));
+        Assert.Equal(["Videoportero"], Names(await Json(await Send(api, HttpMethod.Get, $"/v1/products?brandId={kocom}", role: null))));
+    }
+
+    [Fact]
+    public async Task TIE_10_the_shop_shows_the_typed_brand_in_the_card_and_the_detail_and_the_search_finds_by_brand()
+    {
+        using var api = Create();
+        var id = IdOf(await CreateProduct(api, Electronic("Telefono", category: "Mobile", brandName: "Marca Ficticia"), Seller));
+        await CreateProduct(api, Electronic("Consola"), Seller);
+
+        var card = (await Json(await Shopfront(api, "&q=marca"))).EnumerateArray().Single();
+        var detail = await Json(await Send(api, HttpMethod.Get, $"/v1/products/{id}", role: null));
+        var panel = (await Json(await Send(api, HttpMethod.Get, $"{Panel}?area=Electronics", role: Seller))).EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == id);
+
+        Assert.Equal("Telefono", card.GetProperty("name").GetString());
+        Assert.Equal("Marca Ficticia", card.GetProperty("brandName").GetString());
+        Assert.Equal("Marca Ficticia", detail.GetProperty("brandName").GetString());
+        Assert.Equal("Marca Ficticia", panel.GetProperty("brandName").GetString());
+        Assert.Equal(["Telefono"], Names(await Json(await Shopfront(api, "&q=FICTICIA"))));
+        Assert.Empty(Names(await Json(await Shopfront(api, "&q=inexistente"))));
+    }
+
+    [Fact]
+    public async Task TIE_10_the_shop_ignores_the_old_brand_id_filter_for_electronics()
+    {
+        using var api = Create();
+        var kocom = await BrandId(api, "Kocom");
+        await CreateProduct(api, Electronic("Telefono", brandName: "Kocom"), Seller);
+
+        Assert.Equal(["Telefono"], Names(await Json(await Shopfront(api, $"&brandId={kocom}"))));
     }
 
     [Fact]
