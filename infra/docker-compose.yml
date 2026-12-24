@@ -26,7 +26,7 @@ services:
       - ./garage/garage.toml:/etc/garage.toml:ro
       - garage-meta:/var/lib/garage/meta
       - garage-data:/var/lib/garage/data
-    ports: ["127.0.0.1:3900:3900"]
+    ports: ["${GARAGE_BIND:-127.0.0.1}:3900:3900"]
 
   # Prepara Garage una vez (nodo, llave y bucket) y termina. La API espera a que acabe.
   garage-init:
@@ -60,6 +60,9 @@ services:
       ConnectionStrings__Flt: Host=postgres;Port=5432;Database=${POSTGRES_DB:-flt};Username=${POSTGRES_USER:-flt};Password=${POSTGRES_PASSWORD}
       Database__MigrateOnStartup: "true"
       Cors__Origins__0: ${CORS_ORIGIN:-http://localhost:3000}
+      # Pruebas desde otro dispositivo de la red (ver docs/correr-en-local.md, sección 11). Por omisión no cambia nada.
+      Cors__Origins__1: ${CORS_ORIGIN_LAN:-http://localhost:3000}
+      Auth__SecureCookies: ${AUTH_SECURE_COOKIES:-true}
       InitialUsers__Administrator__Email: ${INITIAL_ADMIN_EMAIL:?Define INITIAL_ADMIN_EMAIL en .env}
       InitialUsers__Technician__Email: ${INITIAL_TECHNICIAN_EMAIL:?Define INITIAL_TECHNICIAN_EMAIL en .env}
       InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
