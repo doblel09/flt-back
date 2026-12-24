@@ -36,6 +36,6 @@ public static class EquipmentOrderRules
     /// <summary>Lo que cuestan los equipos, al precio del momento.</summary>
     public static decimal Subtotal(IEnumerable<CartLineFacts> lines) => lines.Sum(l => l.UnitPrice * l.Quantity);
 
-    /// <summary>EQU-03: equipos + tarifa por distancia. No suma tarifa base.</summary>
-    public static decimal Total(IEnumerable<CartLineFacts> lines, decimal distanceFee) => Subtotal(lines) + distanceFee;
+    /// <summary>EQU-03 y EQU-06: solo los equipos. No suma tarifa base ni tarifa por distancia.</summary>
+    public static decimal Total(IEnumerable<CartLineFacts> lines) => Subtotal(lines);
 }

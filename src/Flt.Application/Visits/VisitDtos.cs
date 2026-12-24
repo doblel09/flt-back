@@ -3,7 +3,13 @@ using System.ComponentModel.DataAnnotations;
 namespace Flt.Application.Visits;
 
 /// <summary>El punto de la puerta del cliente, el que marca en el mapa.</summary>
-public sealed record QuoteVisitRequest([Required] double? Latitude, [Required] double? Longitude);
+/// <remarks><c>Purpose</c> es opcional: con <c>Equipment</c> (EQU-06 de 021, la instalación no cobra distancia) el servidor devuelve la distancia y la cobertura pero los montos en 0. Vacío o <c>Repair</c> cobra como siempre.</remarks>
+public sealed record QuoteVisitRequest([Required] double? Latitude, [Required] double? Longitude, string? Purpose = null)
+{
+    public const string EquipmentPurpose = "Equipment";
+
+    public bool IsForEquipment => string.Equals(Purpose?.Trim(), EquipmentPurpose, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// El cobro de la visita. <c>Status</c> es Covered, OutOfZone o Unavailable. Los montos van en pesos dominicanos;

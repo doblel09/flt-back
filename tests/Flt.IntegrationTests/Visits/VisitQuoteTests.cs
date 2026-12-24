@@ -72,6 +72,56 @@ public class VisitQuoteTests
         Assert.Equal(15, quote.GetProperty("coverageKm").GetInt32());
     }
 
+    [Theory]
+    [InlineData("Equipment")]
+    [InlineData("equipment")]
+    public async Task EQU_06_a_quote_for_equipment_keeps_the_distance_and_the_coverage_but_returns_no_amounts(string purpose)
+    {
+        var (factory, travel) = Create();
+        using var _ = factory;
+        var client = factory.CreateClient();
+        await SetRates(client);
+        travel.Meters = 8440;
+
+        var quote = await Json(await Quote(client, new { latitude = 18.4861, longitude = -69.8312, purpose }));
+
+        Assert.Equal("Covered", quote.GetProperty("status").GetString());
+        Assert.Equal(8.4m, quote.GetProperty("distanceKm").GetDecimal());
+        Assert.Equal((0m, 0m, 0m), (quote.GetProperty("baseFee").GetDecimal(), quote.GetProperty("distanceFee").GetDecimal(), quote.GetProperty("total").GetDecimal()));
+        Assert.Equal(15, quote.GetProperty("coverageKm").GetInt32());
+    }
+
+    [Fact]
+    public async Task EQU_06_a_quote_for_equipment_beyond_the_coverage_still_offers_whatsapp()
+    {
+        var (factory, travel) = Create();
+        using var _ = factory;
+        var client = factory.CreateClient();
+        await SetRates(client);
+        await SetWhatsApp(client, "+18095550100");
+        travel.Meters = 15100;
+
+        var quote = await Json(await Quote(client, new { latitude = 18.4861, longitude = -69.8312, purpose = "Equipment" }));
+
+        Assert.Equal(("OutOfZone", 15.1m, "+18095550100"), (quote.GetProperty("status").GetString(), quote.GetProperty("distanceKm").GetDecimal(), quote.GetProperty("whatsApp").GetString()));
+    }
+
+    [Fact]
+    public async Task EQU_06_a_quote_without_purpose_or_for_repair_charges_as_before()
+    {
+        var (factory, travel) = Create();
+        using var _ = factory;
+        var client = factory.CreateClient();
+        await SetRates(client);
+        travel.Meters = 8440;
+
+        foreach (var body in new object[] { Door, new { latitude = 18.4861, longitude = -69.8312, purpose = "Repair" } })
+        {
+            var quote = await Json(await Quote(client, body));
+            Assert.Equal((1000m, 420m, 1420m), (quote.GetProperty("baseFee").GetDecimal(), quote.GetProperty("distanceFee").GetDecimal(), quote.GetProperty("total").GetDecimal()));
+        }
+    }
+
     [Fact]
     public async Task TAR_03_the_route_goes_from_the_start_point_to_the_door()
     {

@@ -115,7 +115,7 @@ public class EquipmentOrderTests : EquipmentTestBase
     // ---- EQU-03: la orden y su total ----
 
     [Fact]
-    public async Task EQU_03_two_equipments_of_6500_at_8_4_km_total_13420_without_the_base_fee()
+    public async Task EQU_03_two_equipments_of_6500_at_8_4_km_total_13000_without_base_fee_or_distance_fee()
     {
         using var api = await CreateOrders();
         await SetRates(api.Client); // base 1000, 50 por km: la base no debe aparecer en el total
@@ -128,14 +128,14 @@ public class EquipmentOrderTests : EquipmentTestBase
         var body = await Json(response);
         Assert.Equal("0001", body.GetProperty("number").GetString());
         Assert.Equal("Pending", body.GetProperty("status").GetString());
-        Assert.Equal(13420m, body.GetProperty("total").GetDecimal());
+        Assert.Equal(13000m, body.GetProperty("total").GetDecimal());
         Assert.Equal("Pending", body.GetProperty("appointment").GetProperty("status").GetString());
         Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("trackingCode").GetString()));
 
         var order = await Query(api, db => db.Orders.SingleAsync());
         Assert.Equal(OrderType.Equipment, order.Type);
         Assert.Equal(OrderChannel.Web, order.Channel);
-        Assert.Equal((8.4m, 0m, 420m, 13420m), (order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total));
+        Assert.Equal((8.4m, 0m, 0m, 13000m), (order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total));
         Assert.Equal(PaymentMethod.Cash, order.PaymentMethod);
         Assert.Equal(0, await Query(api, db => db.RepairRequests.CountAsync())); // una compra no tiene solicitud de reparación
         var line = await Query(api, db => db.OrderLines.SingleAsync());
@@ -159,24 +159,24 @@ public class EquipmentOrderTests : EquipmentTestBase
         var detail = await Json(await Panel(api, HttpMethod.Get, $"/{order.Id}"));
         var line = Assert.Single(detail.GetProperty("lines").EnumerateArray());
         Assert.Equal(("Videoportero Kocom", 2, 6500m, 13000m), (line.GetProperty("name").GetString(), line.GetProperty("quantity").GetInt32(), line.GetProperty("unitPrice").GetDecimal(), line.GetProperty("subtotal").GetDecimal()));
-        Assert.Equal(13420m, detail.GetProperty("total").GetDecimal());
+        Assert.Equal(13000m, detail.GetProperty("total").GetDecimal());
         var tracked = await Json(await Track(api, HttpMethod.Get, order.Code));
         Assert.Equal(6500m, tracked.GetProperty("lines")[0].GetProperty("unitPrice").GetDecimal());
-        Assert.Equal(13420m, tracked.GetProperty("total").GetDecimal());
+        Assert.Equal(13000m, tracked.GetProperty("total").GetDecimal());
     }
 
     [Fact]
     public async Task EQU_03_several_equipments_add_up_and_the_distance_changes_with_the_route()
     {
         using var api = await CreateOrders();
-        api.Travel.Meters = 12300; // 12.3 km: 615 de distancia
+        api.Travel.Meters = 12300; // 12.3 km: se guarda, sin tarifa
         var intercom = await NewProduct(api, "Videoportero", 6500m);
         var lock1 = await NewProduct(api, "Cerradura", 1250.50m);
 
         var order = await PlaceOrder(api, [Item(intercom, 1), Item(lock1, 3)]);
 
         var stored = await Query(api, db => db.Orders.SingleAsync(o => o.Id == order.Id));
-        Assert.Equal((12.3m, 615m, 10866.50m), (stored.DistanceKm, stored.DistanceFee, stored.Total)); // 6500 + 3 × 1250.50 + 615
+        Assert.Equal((12.3m, 0m, 10251.50m), (stored.DistanceKm, stored.DistanceFee, stored.Total)); // 6500 + 3 × 1250.50 + 615
     }
 
     [Fact]
@@ -189,7 +189,48 @@ public class EquipmentOrderTests : EquipmentTestBase
         var response = await PostEquipment(api.Client, EquipmentBody(await HoldFor(api.Client, items), items, b => b["total"] = 1));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        Assert.Equal(6920m, (await Json(response)).GetProperty("total").GetDecimal());
+        Assert.Equal(6500m, (await Json(response)).GetProperty("total").GetDecimal());
+    }
+
+    [Fact]
+    public async Task EQU_06_a_covered_order_at_14_9_km_never_adds_distance_to_the_total()
+    {
+        using var api = await CreateOrders();
+        await SetRates(api.Client); // base 1000 y 50 por km: nada de eso entra en una compra de equipos
+        api.Travel.Meters = 14900;
+        var intercom = await NewProduct(api, price: 6500m);
+
+        var order = await PlaceOrder(api, [Item(intercom, 2)]);
+
+        var stored = await Query(api, db => db.Orders.SingleAsync(o => o.Id == order.Id));
+        Assert.Equal((14.9m, 0m, 0m, 13000m), (stored.DistanceKm, stored.BaseFee, stored.DistanceFee, stored.Total));
+    }
+
+    [Fact]
+    public async Task EQU_06_an_address_out_of_the_zone_still_offers_whatsapp_and_creates_nothing()
+    {
+        using var api = await CreateOrders();
+        var intercom = await NewProduct(api);
+        api.Travel.Meters = 15100;
+
+        var response = await PostEquipment(api.Client, EquipmentBody(null, [Item(intercom)]));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var body = await Json(response);
+        Assert.Equal("FUERA_DE_COBERTURA", body.GetProperty("code").GetString());
+        Assert.Equal(15, body.GetProperty("data").GetProperty("coverageKm").GetInt32());
+        Assert.Equal((0, 0, 0), await Counted(api));
+    }
+
+    [Fact]
+    public async Task EQU_06_a_repair_at_8_4_km_still_charges_the_base_fee_and_the_distance()
+    {
+        using var api = await CreateOrders();
+        var created = await Json(await PostRepair(api.Client, Body(await KocomId(api.Client), await HoldId(api.Client))));
+
+        var stored = await Query(api, db => db.Orders.SingleAsync(o => o.Id == created.GetProperty("id").GetGuid()));
+
+        Assert.Equal((8.4m, 1000m, 420m, 1420m), (stored.DistanceKm, stored.BaseFee, stored.DistanceFee, stored.Total));
     }
 
     [Fact]
@@ -303,11 +344,11 @@ public class EquipmentOrderTests : EquipmentTestBase
         var customerMail = await renderer.RenderAsync(await providers[EmailTemplate.OrderReceived].BuildAsync(queued.Single(e => e.Template == EmailTemplate.OrderReceived)));
         var technicianMail = await renderer.RenderAsync(await providers[EmailTemplate.NewOrder].BuildAsync(queued.Single(e => e.Template == EmailTemplate.NewOrder)));
 
-        foreach (var text in new[] { "0001", "Compra de equipos con instalación", "Miércoles 11, 8:00 a. m.", "RD$13,420", "Total de tu compra" })
+        foreach (var text in new[] { "0001", "Compra de equipos con instalación", "Miércoles 11, 8:00 a. m.", "RD$13,000", "Total de tu compra" })
             Assert.Contains(text, customerMail.Text);
-        Assert.DoesNotContain("Pagas al recibir la visita", customerMail.Text);
+        Assert.DoesNotContain("Pagas después de recibir la visita", customerMail.Text);
         Assert.DoesNotContain("<b>", customerMail.Html);
-        foreach (var text in new[] { "Equipos: 2 × Videoportero Kocom", "RD$13,420", "Miércoles 11, 8:00 a. m." })
+        foreach (var text in new[] { "Equipos: 2 × Videoportero Kocom", "RD$13,000", "Miércoles 11, 8:00 a. m." })
             Assert.Contains(text, technicianMail.Text);
         Assert.DoesNotContain("Síntomas", technicianMail.Text);
     }
@@ -591,7 +632,7 @@ public class EquipmentOrderTests : EquipmentTestBase
 
         Assert.Equal("Equipment", detail.GetProperty("type").GetString());
         Assert.Equal("Compra de equipos con instalación", detail.GetProperty("service").GetString());
-        Assert.Equal((8.4m, 0m, 420m, 13420m), (detail.GetProperty("distanceKm").GetDecimal(), detail.GetProperty("baseFee").GetDecimal(), detail.GetProperty("distanceFee").GetDecimal(), detail.GetProperty("total").GetDecimal()));
+        Assert.Equal((8.4m, 0m, 0m, 13000m), (detail.GetProperty("distanceKm").GetDecimal(), detail.GetProperty("baseFee").GetDecimal(), detail.GetProperty("distanceFee").GetDecimal(), detail.GetProperty("total").GetDecimal()));
         Assert.Equal(0, detail.GetProperty("symptoms").GetArrayLength());
         Assert.Equal("Videoportero Kocom", detail.GetProperty("lines")[0].GetProperty("name").GetString());
     }
@@ -607,7 +648,7 @@ public class EquipmentOrderTests : EquipmentTestBase
 
         var text = await response.Content.ReadAsStringAsync();
         var body = JsonDocument.Parse(text).RootElement;
-        Assert.Equal(("Equipment", "Compra de equipos con instalación", 13420m, 8.4m, 420m),
+        Assert.Equal(("Equipment", "Compra de equipos con instalación", 13000m, 8.4m, 0m),
             (body.GetProperty("type").GetString(), body.GetProperty("service").GetString(), body.GetProperty("total").GetDecimal(), body.GetProperty("distanceKm").GetDecimal(), body.GetProperty("distanceFee").GetDecimal()));
         var line = body.GetProperty("lines")[0];
         Assert.Equal(("Videoportero Kocom", 2, 6500m, 13000m), (line.GetProperty("name").GetString(), line.GetProperty("quantity").GetInt32(), line.GetProperty("unitPrice").GetDecimal(), line.GetProperty("subtotal").GetDecimal()));

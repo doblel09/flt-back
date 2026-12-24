@@ -25,6 +25,8 @@ public sealed class VisitQuoteService(ISettingsStore settings, IVisitRouteResolv
 
         var quote = VisitQuote.Calculate(route.DistanceMeters, rates.BaseFee, rates.PerKmFee, rates.CoverageKm);
         // El WhatsApp solo se ofrece fuera de la cobertura, y solo si el negocio lo escribió.
+        // EQU-06 (021): una compra de equipos mide la distancia y la cobertura, pero no cobra ni muestra montos.
+        if (request.IsForEquipment) quote = quote with { BaseFee = 0, DistanceFee = 0, Total = 0 };
         return ToDto(quote, rates.CoverageKm, quote.Status == VisitQuoteStatus.OutOfZone ? business.WhatsApp : null);
     }
 

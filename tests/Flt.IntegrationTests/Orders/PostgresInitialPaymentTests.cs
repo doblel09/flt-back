@@ -52,7 +52,7 @@ public class PostgresInitialPaymentTests : IAsyncLifetime
         });
     });
 
-    /// <summary>Una compra aprobada de dos videoporteros de RD$6,500 más la distancia (RD$13,420 con 8.4 km a RD$50).</summary>
+    /// <summary>Una compra aprobada de dos videoporteros de RD$6,500 más la distancia (RD$13,000 sin tarifa por distancia).</summary>
     private static async Task<Guid> ApprovedOrder(WebApplicationFactory<Program> api)
     {
         Guid productId;
@@ -129,7 +129,7 @@ public class PostgresInitialPaymentTests : IAsyncLifetime
     {
         using var api = NewApi();
         var id = await ApprovedOrder(api);
-        Assert.Null(await Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(1000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None))); // saldo de 12,420
+        Assert.Null(await Run(api, s => s.RegisterInitialPaymentAsync(id, new RegisterInitialPaymentRequest(1000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None))); // saldo de 12,000
 
         var results = await Task.WhenAll(
             Run(api, s => s.RegisterPaymentAsync(id, new RegisterPaymentRequest(7000m, "Cash"), new Flt.Application.Catalog.ProductAccess(true, true), CancellationToken.None)),
@@ -139,7 +139,7 @@ public class PostgresInitialPaymentTests : IAsyncLifetime
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FltDbContext>();
         var invoice = await db.Invoices.SingleAsync();
-        Assert.Equal((8000m, 5420m), (invoice.PaidAmount, invoice.Balance));
+        Assert.Equal((8000m, 5000m), (invoice.PaidAmount, invoice.Balance));
         Assert.Equal(8000m, (await db.Payments.ToListAsync()).Sum(p => p.Amount));
     }
 }

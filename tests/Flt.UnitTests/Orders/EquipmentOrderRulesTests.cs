@@ -21,11 +21,11 @@ public class EquipmentOrderRulesTests
     }
 
     [Fact]
-    public void EQU_03_the_total_is_the_equipment_plus_the_distance_with_no_base_fee()
+    public void EQU_03_the_total_is_only_the_equipment_with_no_base_fee_and_no_distance_fee()
     {
-        Assert.Equal(13420m, EquipmentOrderRules.Total([new(2, 6500m, 60)], 420m));
+        Assert.Equal(13000m, EquipmentOrderRules.Total([new(2, 6500m, 60)]));
         Assert.Equal(13000m, EquipmentOrderRules.Subtotal([new(2, 6500m, 60)]));
-        Assert.Equal(10866.5m, EquipmentOrderRules.Total([new(1, 6500m, 60), new(3, 1250.50m, 30)], 615m));
+        Assert.Equal(10251.5m, EquipmentOrderRules.Total([new(1, 6500m, 60), new(3, 1250.50m, 30)]));
     }
 
     [Theory]
@@ -62,9 +62,9 @@ public class EquipmentOrderRulesTests
     public void An_equipment_order_has_no_base_fee_and_is_not_stock_restored_yet()
     {
         var order = Order.CreateEquipment(Guid.NewGuid(), 1, OrderChannel.Web, Guid.NewGuid(), "Calle 1", "Santo Domingo Este", null, 18.48, -69.83,
-            8.4m, 420m, 13420m, PaymentMethod.Cash, "1", "codigo", Now);
+            8.4m, 0m, 13000m, PaymentMethod.Cash, "1", "codigo", Now);
 
-        Assert.Equal((OrderType.Equipment, OrderStatus.Pending, 0m, 420m, 13420m, false), (order.Type, order.Status, order.BaseFee, order.DistanceFee, order.Total, order.StockRestored));
+        Assert.Equal((OrderType.Equipment, OrderStatus.Pending, 0m, 0m, 13000m, false), (order.Type, order.Status, order.BaseFee, order.DistanceFee, order.Total, order.StockRestored));
         Assert.True(order.IsEquipment);
     }
 

@@ -8,11 +8,11 @@ namespace Flt.IntegrationTests.Orders;
 
 /// <summary>
 /// EQU-06 y EQU-07 (022): el pago inicial, En camino, Instalada, el resto contra entrega y el cierre con saldo cero. Hoy es martes 10 de marzo de 2026.
-/// La compra de la prueba: dos videoporteros de RD$6,500 más RD$420 de distancia (8.4 km × RD$50) = RD$13,420.
+/// La compra de la prueba: dos videoporteros de RD$6,500 sin tarifa por distancia (EQU-06 de 021: la instalación no cobra distancia) = RD$13,000.
 /// </summary>
 public class InitialPaymentTests : EquipmentTestBase
 {
-    private const decimal Total = 13420m;
+    private const decimal Total = 13000m;
 
     private static async Task<(OrdersApi Api, Placed Order, Guid ProductId)> Approved(bool approve = true)
     {
@@ -97,7 +97,7 @@ public class InitialPaymentTests : EquipmentTestBase
     [Theory]
     [InlineData(0.0)]
     [InlineData(-100.0)]
-    [InlineData(13420.01)]
+    [InlineData(13000.01)]
     [InlineData(100.555)]
     [InlineData(null)]
     public async Task EQU_06_an_amount_of_zero_negative_over_the_total_or_missing_is_rejected_and_nothing_is_saved(double? amount)
@@ -245,7 +245,7 @@ public class InitialPaymentTests : EquipmentTestBase
     // ---- EQU-07 ----
 
     [Fact]
-    public async Task EQU_07_an_initial_payment_of_5000_on_a_total_of_13420_leaves_a_balance_of_8420_and_the_order_cannot_be_closed()
+    public async Task EQU_07_an_initial_payment_of_5000_on_a_total_of_13000_leaves_a_balance_of_8000_and_the_order_cannot_be_closed()
     {
         var (api, order, _) = await Approved();
         using var scope = api;
@@ -253,12 +253,12 @@ public class InitialPaymentTests : EquipmentTestBase
         var paid = await Json(await InitialPayment(api, order.Id, 5000m));
 
         var summary = paid.GetProperty("paymentSummary");
-        Assert.Equal((Total, 5000m, 8420m, 5000m), (summary.GetProperty("total").GetDecimal(), summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal(), summary.GetProperty("initialAmount").GetDecimal()));
+        Assert.Equal((Total, 5000m, 8000m, 5000m), (summary.GetProperty("total").GetDecimal(), summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal(), summary.GetProperty("initialAmount").GetDecimal()));
         var close = await Panel(api, HttpMethod.Post, $"/{order.Id}/close");
         Assert.Equal(HttpStatusCode.Conflict, close.StatusCode);
         var error = await Json(close);
         Assert.Equal("SALDO_PENDIENTE", error.GetProperty("code").GetString());
-        Assert.Equal(8420m, error.GetProperty("data").GetProperty("balance").GetDecimal());
+        Assert.Equal(8000m, error.GetProperty("data").GetProperty("balance").GetDecimal());
         Assert.Equal(OrderStatus.Confirmed, await StatusOf(api, order.Id));
     }
 
@@ -272,7 +272,7 @@ public class InitialPaymentTests : EquipmentTestBase
 
         var invoice = await InvoiceOf(api, order.Id);
         Assert.Equal(("NewEquipment", "PartiallyPaid", order.Id), (invoice.GetProperty("type").GetString(), invoice.GetProperty("status").GetString(), invoice.GetProperty("orderId").GetGuid()));
-        Assert.Equal((Total, 5000m, 8420m, 420m), (invoice.GetProperty("total").GetDecimal(), invoice.GetProperty("paid").GetDecimal(), invoice.GetProperty("balance").GetDecimal(), invoice.GetProperty("travelFee").GetDecimal()));
+        Assert.Equal((Total, 5000m, 8000m, 0m), (invoice.GetProperty("total").GetDecimal(), invoice.GetProperty("paid").GetDecimal(), invoice.GetProperty("balance").GetDecimal(), invoice.GetProperty("travelFee").GetDecimal()));
         Assert.Equal("0001", invoice.GetProperty("number").GetString());
         var line = Assert.Single(invoice.GetProperty("lines").EnumerateArray());
         Assert.Equal(("Videoportero Kocom", 2, 6500m, product), (line.GetProperty("description").GetString(), line.GetProperty("quantity").GetInt32(), line.GetProperty("unitPrice").GetDecimal(), line.GetProperty("productId").GetGuid()));
@@ -283,6 +283,45 @@ public class InitialPaymentTests : EquipmentTestBase
         Assert.Equal((invoice.GetProperty("id").GetGuid(), "0001", "PartiallyPaid"), (summary.GetProperty("invoiceId").GetGuid(), summary.GetProperty("invoiceNumber").GetString(), summary.GetProperty("invoiceStatus").GetString()));
         var stored = await Query(api, db => db.Payments.SingleAsync());
         Assert.Equal((order.Id, invoice.GetProperty("id").GetGuid()), (stored.OrderId, stored.InvoiceId));
+    }
+
+    [Fact]
+    public async Task EQU_06_the_invoice_of_a_new_order_has_no_distance_line_and_the_same_total_as_the_order()
+    {
+        var (api, order, _) = await Approved();
+        using var scope = api;
+
+        Assert.Equal(HttpStatusCode.OK, (await InitialPayment(api, order.Id, 5000m)).StatusCode);
+
+        var invoice = await InvoiceOf(api, order.Id);
+        Assert.Equal((13000m, 0m, 1), (invoice.GetProperty("total").GetDecimal(), invoice.GetProperty("travelFee").GetDecimal(), invoice.GetProperty("lines").GetArrayLength()));
+        Assert.Equal((await Query(api, db => db.Orders.Where(o => o.Id == order.Id).Select(o => o.Total).SingleAsync())), invoice.GetProperty("total").GetDecimal());
+    }
+
+    [Fact]
+    public async Task EQU_06_an_order_created_before_the_change_keeps_its_distance_fee_total_and_invoice_and_the_payments_use_the_saved_total()
+    {
+        var (api, order, _) = await Approved();
+        using var scope = api;
+        // Una orden anterior al cambio: con RD$420 de distancia y total de RD$13,420, tal como se guardaba.
+        await Query(api, async db =>
+        {
+            await db.Database.ExecuteSqlRawAsync("UPDATE \"Orders\" SET \"DistanceFee\" = 420, \"Total\" = 13420");
+            return 0;
+        });
+
+        var tooMuch = await InitialPayment(api, order.Id, 13420.01m);
+        var paid = await Json(await InitialPayment(api, order.Id, 5000m));
+
+        Assert.Equal("PAGO_INVALIDO", await Code(tooMuch));
+        var summary = paid.GetProperty("paymentSummary");
+        Assert.Equal((13420m, 5000m, 8420m), (summary.GetProperty("total").GetDecimal(), summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal()));
+        var invoice = await InvoiceOf(api, order.Id);
+        Assert.Equal((13420m, 420m, 8420m), (invoice.GetProperty("total").GetDecimal(), invoice.GetProperty("travelFee").GetDecimal(), invoice.GetProperty("balance").GetDecimal()));
+        var detail = await Detail(api, order.Id);
+        Assert.Equal((420m, 13420m), (detail.GetProperty("distanceFee").GetDecimal(), detail.GetProperty("total").GetDecimal()));
+        var tracked = await Json(await Track(api, HttpMethod.Get, order.Code));
+        Assert.Equal((420m, 13420m), (tracked.GetProperty("distanceFee").GetDecimal(), tracked.GetProperty("total").GetDecimal()));
     }
 
     [Fact]
@@ -325,7 +364,7 @@ public class InitialPaymentTests : EquipmentTestBase
         using var scope = api;
         Assert.Equal(HttpStatusCode.OK, (await InitialPayment(api, order.Id, 5000m)).StatusCode);
 
-        var over = await PayRest(api, order.Id, 8420.01m);
+        var over = await PayRest(api, order.Id, 8000.01m);
         var zero = await PayRest(api, order.Id, 0m);
         var rest = await PayRest(api, order.Id, 3000m, "Transfer");
 
@@ -338,9 +377,9 @@ public class InitialPaymentTests : EquipmentTestBase
 
         Assert.Equal(HttpStatusCode.OK, rest.StatusCode);
         var summary = (await Json(rest)).GetProperty("paymentSummary");
-        Assert.Equal((8000m, 5420m, "PartiallyPaid"), (summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal(), summary.GetProperty("invoiceStatus").GetString()));
+        Assert.Equal((8000m, 5000m, "PartiallyPaid"), (summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal(), summary.GetProperty("invoiceStatus").GetString()));
         var invoice = await InvoiceOf(api, order.Id);
-        Assert.Equal((8000m, 5420m, 2), (invoice.GetProperty("paid").GetDecimal(), invoice.GetProperty("balance").GetDecimal(), invoice.GetProperty("payments").GetArrayLength()));
+        Assert.Equal((8000m, 5000m, 2), (invoice.GetProperty("paid").GetDecimal(), invoice.GetProperty("balance").GetDecimal(), invoice.GetProperty("payments").GetArrayLength()));
         Assert.Equal(2, (await Json(await Panel(api, HttpMethod.Get, $"/{order.Id}"))).GetProperty("payments").GetArrayLength());
         Assert.Equal(2, await Query(api, db => db.Payments.CountAsync(p => p.OrderId == order.Id && p.InvoiceId != null)));
     }
@@ -364,7 +403,7 @@ public class InitialPaymentTests : EquipmentTestBase
         var (api, order, _) = await Approved();
         using var scope = api;
         Assert.Equal(HttpStatusCode.OK, (await InitialPayment(api, order.Id, 5000m)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await PayRest(api, order.Id, 8420m)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PayRest(api, order.Id, 8000m)).StatusCode);
         Assert.Equal("Paid", (await InvoiceOf(api, order.Id)).GetProperty("status").GetString());
 
         var fromApproved = await Panel(api, HttpMethod.Post, $"/{order.Id}/close");
@@ -410,11 +449,11 @@ public class InitialPaymentTests : EquipmentTestBase
         Assert.Equal(HttpStatusCode.OK, (await InitialPayment(api, order.Id, 5000m)).StatusCode);
         var invoiceId = (await InvoiceOf(api, order.Id)).GetProperty("id").GetGuid();
 
-        var direct = await api.Client.SendAsync(Request(HttpMethod.Post, $"/v1/panel/invoices/{invoiceId}/payments", "Administrator", new { amount = 8420m, method = "Cash" }));
+        var direct = await api.Client.SendAsync(Request(HttpMethod.Post, $"/v1/panel/invoices/{invoiceId}/payments", "Administrator", new { amount = 8000m, method = "Cash" }));
 
         Assert.Equal(HttpStatusCode.OK, direct.StatusCode);
         var summary = (await Detail(api, order.Id)).GetProperty("paymentSummary");
-        Assert.Equal((13420m, 0m, "Paid"), (summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal(), summary.GetProperty("invoiceStatus").GetString()));
+        Assert.Equal((13000m, 0m, "Paid"), (summary.GetProperty("paid").GetDecimal(), summary.GetProperty("balance").GetDecimal(), summary.GetProperty("invoiceStatus").GetString()));
     }
 
     [Fact]

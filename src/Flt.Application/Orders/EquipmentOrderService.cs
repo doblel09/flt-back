@@ -31,8 +31,8 @@ public sealed class EquipmentOrderService(
         var shortages = lines.Where(l => l.Quantity > l.Product.Stock).Select(l => new StockShortageDto(l.Product.Id, l.Product.Name, Math.Max(l.Product.Stock, 0))).ToList();
         var duration = EquipmentOrderRules.InstallMinutes(lines.Select(l => l.Facts));
 
-        // EQU-03: el cobro se calcula aquí, nunca viene del cliente. Solo cuenta la distancia.
-        var quote = await quotes.QuoteAsync(new QuoteVisitRequest(request.Latitude, request.Longitude), cancellationToken);
+        // EQU-03 y EQU-06: el cobro se calcula aquí, nunca viene del cliente. Solo se mide la distancia (cobertura); no se cobra.
+        var quote = await quotes.QuoteAsync(new QuoteVisitRequest(request.Latitude, request.Longitude, QuoteVisitRequest.EquipmentPurpose), cancellationToken);
         if (quote.Status == nameof(Domain.Visits.VisitQuoteStatus.OutOfZone))
             throw new ApiException(HttpStatusCode.UnprocessableEntity, ErrorCodes.OutOfZone,
                 $"Esa dirección queda a más de {quote.CoverageKm} km. Escríbenos por WhatsApp para coordinar.", new { whatsApp = quote.WhatsApp, coverageKm = quote.CoverageKm });
@@ -63,8 +63,8 @@ public sealed class EquipmentOrderService(
         var order = Order.CreateEquipment(
             orderId, number, channel, customer.Id, RepairRequestRules.Clean(request.Address), RepairRequestRules.Clean(request.City),
             reference.Length == 0 ? null : reference, request.Latitude!.Value, request.Longitude!.Value,
-            covered ? quote.DistanceKm : null, covered ? quote.DistanceFee : null,
-            covered ? EquipmentOrderRules.Total(lines.Select(l => l.Facts), quote.DistanceFee) : null,
+            covered ? quote.DistanceKm : null, covered ? 0m : null, // EQU-06: sin tarifa por distancia
+            covered ? EquipmentOrderRules.Total(lines.Select(l => l.Facts)) : null,
             payment!.Value, RepairRequestRules.TermsVersion, NewTrackingCode(), now);
         orders.AddOrder(order);
         foreach (var line in lines)
