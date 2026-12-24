@@ -19,8 +19,11 @@ public sealed record KeptAppointmentDto(Guid Id, string Date, string Start, stri
 /// <summary>Publica un día: reemplaza todos sus bloques. Sin bloques, el día queda cerrado.</summary>
 public sealed record SetDayRequest([Required] string? Date, IReadOnlyList<TimeBlockDto>? Blocks);
 
-/// <summary>Aplica los mismos bloques a los días de la semana elegidos entre dos fechas (0 domingo … 6 sábado).</summary>
+/// <summary>
+/// Aplica los mismos bloques a las fechas elegidas. Dos formas, que no se mezclan: <c>Dates</c> (DIS-06, fechas sueltas «yyyy-MM-dd»)
+/// o <c>From</c>, <c>To</c> y <c>Weekdays</c> (los días de la semana elegidos entre dos fechas; 0 domingo … 6 sábado).
+/// </summary>
 public sealed record ApplyRangeRequest(
-    [Required] string? From, [Required] string? To, IReadOnlyList<int>? Weekdays, IReadOnlyList<TimeBlockDto>? Blocks, bool? ConfirmReplace);
+    string? From, string? To, IReadOnlyList<int>? Weekdays, IReadOnlyList<TimeBlockDto>? Blocks, bool? ConfirmReplace, IReadOnlyList<string>? Dates = null);
 
 public sealed record RangeResultDto(int DaysChanged, AvailabilityDto Availability);

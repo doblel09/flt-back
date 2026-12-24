@@ -339,6 +339,94 @@ public class AvailabilityTests
         Assert.Equal(0, await Count(factory));
     }
 
+    // --- DIS-06: días elegidos uno por uno (lista Dates) ----------------------------------------------
+
+    private static object Picked(int[] offsets, bool? confirm = null, params object[] blocks)
+        => new { dates = offsets.Select(D).ToArray(), blocks, confirmReplace = confirm };
+
+    [Fact]
+    public async Task DIS_06_hours_for_three_skipped_dates_change_only_those_three()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+
+        var response = await Send(client, HttpMethod.Put, $"{Intercom}/range", body: Picked([1, 3, 5], null, Block("08:00", "12:00")));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(3, (await Json(response)).GetProperty("daysChanged").GetInt32());
+        foreach (var offset in new[] { 1, 3, 5 }) Assert.Equal(["08:00-12:00"], await BlocksOf(client, offset));
+        foreach (var offset in new[] { 0, 2, 4, 6 }) Assert.Empty(await BlocksOf(client, offset));
+        Assert.Equal(3, await Count(factory));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(14)]
+    public async Task DIS_06_a_date_outside_the_14_days_is_rejected_and_changes_nothing(int outside)
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+
+        var response = await Send(client, HttpMethod.Put, $"{Intercom}/range", body: Picked([1, outside], null, Block("08:00", "12:00")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("FECHA_FUERA_DE_RANGO", await Code(response));
+        Assert.Equal(0, await Count(factory));
+    }
+
+    [Fact]
+    public async Task DIS_06_a_repeated_date_or_an_empty_list_is_rejected_and_changes_nothing()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+
+        var repeated = await Send(client, HttpMethod.Put, $"{Intercom}/range", body: Picked([2, 2], null, Block("08:00", "12:00")));
+        var empty = await Send(client, HttpMethod.Put, $"{Intercom}/range", body: Picked([], null, Block("08:00", "12:00")));
+
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
+        Assert.Equal("RANGO_INVALIDO", await Code(repeated));
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        Assert.Equal("RANGO_INVALIDO", await Code(empty));
+        Assert.Equal(0, await Count(factory));
+    }
+
+    [Fact]
+    public async Task DIS_06_mixing_dates_with_a_from_to_range_is_rejected()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+
+        var response = await Send(client, HttpMethod.Put, $"{Intercom}/range",
+            body: new { dates = new[] { D(1) }, from = D(1), to = D(3), weekdays = new[] { 1, 2, 3 }, blocks = new[] { Block("08:00", "12:00") } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("SOLICITUD_INVALIDA", await Code(response));
+        Assert.Equal(0, await Count(factory));
+    }
+
+    [Fact]
+    public async Task DIS_06_a_date_with_hours_asks_to_confirm_with_the_count_and_changes_nothing_until_confirmed()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+        await SetDay(client, 3, Block("09:00", "10:00"));
+
+        var ask = await Send(client, HttpMethod.Put, $"{Intercom}/range", body: Picked([1, 3, 5], null, Block("08:00", "17:00")));
+
+        Assert.Equal(HttpStatusCode.Conflict, ask.StatusCode);
+        var error = await Json(ask);
+        Assert.Equal("CONFIRMACION_REQUERIDA", error.GetProperty("code").GetString());
+        Assert.Equal(3, error.GetProperty("data").GetProperty("daysChanged").GetInt32());
+        Assert.Equal(1, error.GetProperty("data").GetProperty("daysWithHours").GetInt32());
+        Assert.Equal(["09:00-10:00"], await BlocksOf(client, 3));
+        Assert.Empty(await BlocksOf(client, 1));
+
+        var confirmed = await Send(client, HttpMethod.Put, $"{Intercom}/range", body: Picked([1, 3, 5], true, Block("08:00", "17:00")));
+
+        Assert.Equal(HttpStatusCode.OK, confirmed.StatusCode);
+        foreach (var offset in new[] { 1, 3, 5 }) Assert.Equal(["08:00-17:00"], await BlocksOf(client, offset));
+    }
+
     // --- permisos ---------------------------------------------------------------------------------------
 
     [Fact]

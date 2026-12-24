@@ -36,6 +36,25 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
     public async Task<RangeResultDto> ApplyRangeAsync(Area area, ApplyRangeRequest request, CancellationToken cancellationToken, Guid? pickupPointId = null)
     {
         EnsureScope(area, pickupPointId);
+        var (days, blocks) = request.Dates is not null ? ResolveDates(request) : ResolveRange(request);
+
+        var existing = await store.ListAsync(area, days[0], days[^1], cancellationToken, pickupPointId);
+        var newKey = Key(blocks);
+        // Pide confirmar solo si algún día ya tiene horas distintas de las nuevas.
+        var withHours = days.Count(day => existing.Any(b => b.Date == day) && Key(existing.Where(b => b.Date == day).Select(b => (b.Start, b.End))) != newKey);
+        if (withHours > 0 && request.ConfirmReplace != true)
+            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.ConfirmationRequired,
+                $"Esto reemplaza las horas de {withHours} {(withHours == 1 ? "día" : "días")}. Confirma para continuar.",
+                new { daysChanged = days.Count, daysWithHours = withHours });
+
+        await ReplaceAsync(area, days, blocks, pickupPointId, cancellationToken);
+        await store.SaveAsync(cancellationToken);
+        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken, pickupPointId, await KeptAsync(area, days, blocks, pickupPointId, cancellationToken)));
+    }
+
+    /// <summary>La forma antigua: los días de la semana elegidos entre dos fechas.</summary>
+    private (IReadOnlyList<DateOnly> Days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> Blocks) ResolveRange(ApplyRangeRequest request)
+    {
         var from = ParseDate(request.From, "from");
         var to = ParseDate(request.To, "to");
         if (from > to)
@@ -51,19 +70,24 @@ public sealed class AvailabilityService(IAvailabilityStore store, IAgendaStore a
         var days = AvailabilityRules.DatesInRange(from, to, weekdays.Select(d => (DayOfWeek)d).ToHashSet());
         if (days.Count == 0)
             throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "Ningún día del rango cae en los días de la semana elegidos.");
+        return (days, blocks);
+    }
 
-        var existing = await store.ListAsync(area, days[0], days[^1], cancellationToken, pickupPointId);
-        var newKey = Key(blocks);
-        // Pide confirmar solo si algún día ya tiene horas distintas de las nuevas.
-        var withHours = days.Count(day => existing.Any(b => b.Date == day) && Key(existing.Where(b => b.Date == day).Select(b => (b.Start, b.End))) != newKey);
-        if (withHours > 0 && request.ConfirmReplace != true)
-            throw new ApiException(HttpStatusCode.Conflict, ErrorCodes.ConfirmationRequired,
-                $"Esto reemplaza las horas de {withHours} {(withHours == 1 ? "día" : "días")}. Confirma para continuar.",
-                new { daysChanged = days.Count, daysWithHours = withHours });
+    /// <summary>DIS-06: fechas sueltas. No se mezclan con From, To ni Weekdays; sin fechas o repetidas se rechaza.</summary>
+    private (IReadOnlyList<DateOnly> Days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> Blocks) ResolveDates(ApplyRangeRequest request)
+    {
+        if (request.From is not null || request.To is not null || request.Weekdays is not null)
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRequest,
+                "Envía las fechas sueltas o un rango con días de la semana, no las dos cosas.", new { fields = new[] { "dates" } });
+        if (request.Dates!.Count == 0)
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "Elige al menos un día.");
 
-        await ReplaceAsync(area, days, blocks, pickupPointId, cancellationToken);
-        await store.SaveAsync(cancellationToken);
-        return new RangeResultDto(days.Count, await BuildAsync(area, cancellationToken, pickupPointId, await KeptAsync(area, days, blocks, pickupPointId, cancellationToken)));
+        var days = request.Dates.Select(d => ParseDate(d, "dates")).ToList();
+        foreach (var day in days) EnsureInWindow(day);
+        if (days.Distinct().Count() != days.Count)
+            throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidRange, "Hay días repetidos. Revisa la selección.");
+
+        return (days.Order().ToList(), ParseBlocks(request.Blocks));
     }
 
     private async Task ReplaceAsync(Area area, IReadOnlyList<DateOnly> days, IReadOnlyList<(TimeOnly Start, TimeOnly End)> blocks, Guid? pickupPointId, CancellationToken cancellationToken)

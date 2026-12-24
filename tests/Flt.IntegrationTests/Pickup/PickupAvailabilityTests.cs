@@ -95,6 +95,56 @@ public class PickupAvailabilityTests : PickupTestBase
     }
 
     [Fact]
+    public async Task DIS_06_picked_dates_change_only_that_point_and_never_another_point_or_intercom()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+        var a = await CreatePoint(client, "A");
+        var b = await CreatePoint(client, "B");
+        await Publish(client, b, 3, Block("09:00", "10:00"));
+        await AsTechnician(client, HttpMethod.Put, Intercom, new { date = D(3), blocks = new[] { Block("07:00", "08:00") } });
+        var url = $"/v1/panel/pickup-points/{a}/availability/range";
+
+        var response = await AsSalesperson(client, HttpMethod.Put, url, new { dates = new[] { D(1), D(3), D(5) }, blocks = new[] { Block("13:00", "15:00") } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        foreach (var offset in new[] { 1, 3, 5 }) Assert.Equal(["13:00-15:00"], await BlocksOf(client, a, offset));
+        Assert.Empty(await BlocksOf(client, a, 2));
+        Assert.Equal(["09:00-10:00"], await BlocksOf(client, b, 3));
+        Assert.Empty(await BlocksOf(client, b, 1));
+        Assert.Equal(["07:00-08:00"], await IntercomBlocksOf(client, 3));
+        Assert.Empty(await IntercomBlocksOf(client, 1));
+    }
+
+    [Fact]
+    public async Task DIS_06_picked_dates_that_replace_hours_of_the_point_ask_to_confirm_and_bad_dates_are_rejected()
+    {
+        using var factory = new ApiFactory();
+        var client = factory.CreateClient();
+        var a = await CreatePoint(client, "A");
+        var b = await CreatePoint(client, "B");
+        await Publish(client, a, 2, Block("09:00", "10:00"));
+        var urlA = $"/v1/panel/pickup-points/{a}/availability/range";
+        var urlB = $"/v1/panel/pickup-points/{b}/availability/range";
+        var blocks = new[] { Block("13:00", "15:00") };
+
+        var ask = await AsSalesperson(client, HttpMethod.Put, urlA, new { dates = new[] { D(2), D(4) }, blocks });
+        var other = await AsSalesperson(client, HttpMethod.Put, urlB, new { dates = new[] { D(2), D(4) }, blocks });
+        var outside = await AsSalesperson(client, HttpMethod.Put, urlB, new { dates = new[] { D(1), D(14) }, blocks });
+        var repeated = await AsSalesperson(client, HttpMethod.Put, urlB, new { dates = new[] { D(1), D(1) }, blocks });
+        var empty = await AsSalesperson(client, HttpMethod.Put, urlB, new { dates = Array.Empty<string>(), blocks });
+
+        Assert.Equal("CONFIRMACION_REQUERIDA", await Code(ask));
+        Assert.Equal(["09:00-10:00"], await BlocksOf(client, a, 2));
+        Assert.Empty(await BlocksOf(client, a, 4));
+        Assert.Equal(HttpStatusCode.OK, other.StatusCode);
+        Assert.Equal("FECHA_FUERA_DE_RANGO", await Code(outside));
+        Assert.Equal("RANGO_INVALIDO", await Code(repeated));
+        Assert.Equal("RANGO_INVALIDO", await Code(empty));
+        Assert.Empty(await BlocksOf(client, b, 1));
+    }
+
+    [Fact]
     public async Task DIS_03_the_old_area_route_for_electronics_is_gone()
     {
         using var factory = new ApiFactory();
