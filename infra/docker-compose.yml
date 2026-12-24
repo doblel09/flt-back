@@ -75,6 +75,8 @@ services:
       Storage__SecretKey: ${STORAGE_SECRET_KEY:?Define STORAGE_SECRET_KEY en .env}
       Travel__Provider: ${TRAVEL_PROVIDER:-Google}
       Travel__Google__ApiKey: ${GOOGLE_ROUTES_API_KEY:-}
+      # TAR-08 y TAR-09: tope diario propio de consultas (vacío = sin tope; manda la cuota de Google). Los límites por sesión (2) e IP (4) van por omisión.
+      Travel__DailyLimit: ${TRAVEL_DAILY_LIMIT:-}
       # Correo (004): por omisión, el Mailpit de este compose. Con Gmail u otro proveedor, se cambia en .env.
       Emails__Smtp__Host: ${EMAIL_SMTP_HOST:-mailpit}
       Emails__Smtp__Port: ${EMAIL_SMTP_PORT:-1025}

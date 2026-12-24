@@ -22,6 +22,7 @@ builder.Services.AddFltAuthorization();
 builder.Services.AddFltErrorHandling();
 builder.Services.AddFltRateLimiting();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Flt.Application.Visits.IVisitorContext, Flt.Api.Visits.HttpVisitorContext>();
 builder.Services.AddScoped<Flt.Application.Audit.ICurrentUser, Flt.Api.Errors.HttpCurrentUser>();
 
 // Envío de correos en segundo plano. Las pruebas lo apagan con Emails:Dispatch:Enabled y llaman al despachador a mano.

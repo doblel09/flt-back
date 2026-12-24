@@ -2,11 +2,10 @@ using System.Net;
 using Flt.Application.Common;
 using Flt.Application.Settings;
 using Flt.Domain.Visits;
-using Microsoft.Extensions.Logging;
 
 namespace Flt.Application.Visits;
 
-public sealed class VisitQuoteService(ISettingsStore settings, ITravelTimeProvider travel, ILogger<VisitQuoteService> logger) : IVisitQuoteService
+public sealed class VisitQuoteService(ISettingsStore settings, IVisitRouteResolver routes) : IVisitQuoteService
 {
     public async Task<VisitQuoteDto> QuoteAsync(QuoteVisitRequest request, CancellationToken cancellationToken)
     {
@@ -17,17 +16,12 @@ public sealed class VisitQuoteService(ISettingsStore settings, ITravelTimeProvid
         // Sin punto de partida no se ofrecen visitas: no hay desde dónde medir.
         if (!rates.HasStartPoint) return ToDto(VisitQuote.NotAvailable(), rates.CoverageKm, null);
 
-        TravelRoute route;
-        try
-        {
-            route = await travel.GetRouteAsync(new GeoPoint(rates.StartLatitude!.Value, rates.StartLongitude!.Value), point, cancellationToken);
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            // TAR-06: el servicio de rutas puede fallar. No es un error para el cliente: se guarda sin cita ni cobro.
-            logger.LogWarning(e, "No se pudo medir la distancia de la visita.");
-            return ToDto(VisitQuote.NotAvailable(), rates.CoverageKm, null);
-        }
+        // TAR-08 y TAR-09: la caché, el cupo y el fallo del servicio de rutas los resuelve IVisitRouteResolver.
+        var lookup = await routes.ResolveDoorAsync(new GeoPoint(rates.StartLatitude!.Value, rates.StartLongitude!.Value), point, cancellationToken);
+        if (lookup.LimitReached) return ToDto(VisitQuote.NotAvailable(), rates.CoverageKm, null, VisitQuoteDto.LimitReached, lookup.Limit);
+
+        // TAR-06: sin ruta no es un error para el cliente: se guarda sin cita ni cobro.
+        if (lookup.Route is not { } route) return ToDto(VisitQuote.NotAvailable(), rates.CoverageKm, null);
 
         var quote = VisitQuote.Calculate(route.DistanceMeters, rates.BaseFee, rates.PerKmFee, rates.CoverageKm);
         // El WhatsApp solo se ofrece fuera de la cobertura, y solo si el negocio lo escribió.
@@ -43,6 +37,6 @@ public sealed class VisitQuoteService(ISettingsStore settings, ITravelTimeProvid
         return new GeoPoint(lat.Value, lon.Value);
     }
 
-    private static VisitQuoteDto ToDto(VisitQuote quote, int coverageKm, string? whatsApp)
-        => new(quote.Status.ToString(), quote.DistanceKm, quote.BaseFee, quote.DistanceFee, quote.Total, coverageKm, whatsApp);
+    private static VisitQuoteDto ToDto(VisitQuote quote, int coverageKm, string? whatsApp, string? reason = null, int? limit = null)
+        => new(quote.Status.ToString(), quote.DistanceKm, quote.BaseFee, quote.DistanceFee, quote.Total, coverageKm, whatsApp, reason, limit);
 }

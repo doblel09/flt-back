@@ -11,13 +11,12 @@ using Flt.Domain.Availability;
 using Flt.Domain.Orders;
 using Flt.Domain.Settings;
 using Flt.Domain.Visits;
-using Microsoft.Extensions.Logging;
 
 namespace Flt.Application.Agenda;
 
 public sealed class AgendaService(
-    IAgendaStore store, IAvailabilityStore availability, ISettingsStore settings, IVisitQuoteService quotes, ITravelTimeProvider travel,
-    IEquipmentCart cart, IClock clock, ILogger<AgendaService> logger) : IAgendaService
+    IAgendaStore store, IAvailabilityStore availability, ISettingsStore settings, IVisitQuoteService quotes, IVisitRouteResolver routes,
+    IEquipmentCart cart, IClock clock) : IAgendaService
 {
     private sealed record BusyTravel(int Start, int End, int TravelMinutes);
 
@@ -210,16 +209,10 @@ public sealed class AgendaService(
                     var key = (b.Latitude, b.Longitude);
                     if (!travelMinutes.TryGetValue(key, out var minutes))
                     {
-                        try
-                        {
-                            var route = await travel.GetRouteAsync(new GeoPoint(b.Latitude, b.Longitude), point, cancellationToken);
-                            minutes = (int)Math.Ceiling(route.DurationSeconds / 60.0);
-                        }
-                        catch (Exception e) when (e is not OperationCanceledException)
-                        {
-                            logger.LogWarning(e, "No se pudo medir el viaje entre visitas.");
-                            return null;
-                        }
+                        // TAR-08: el viaje pasa por la caché. Si no se pudo medir no se ofrece una hora que no se sabe si se llega.
+                        var route = await routes.GetTripAsync(new GeoPoint(b.Latitude, b.Longitude), point, cancellationToken);
+                        if (route is null) return null;
+                        minutes = (int)Math.Ceiling(route.DurationSeconds / 60.0);
 
                         travelMinutes[key] = minutes;
                     }

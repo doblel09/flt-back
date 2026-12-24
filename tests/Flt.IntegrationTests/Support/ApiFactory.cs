@@ -62,6 +62,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Storage:OrphanCleanupEnabled"] = "false",
         ["Privacy:ErasureEnabled"] = "false",
         ["Store:ReleaseEnabled"] = "false",
+        // TAR-09: sin cookie ni IP, las pruebas son "un solo visitante"; los límites reales se prueban fijando su propio valor.
+        ["Travel:Limits:PerSession"] = "1000",
+        ["Travel:Limits:PerIp"] = "1000",
     };
 
     private readonly Action<IServiceCollection>? _configureServices;

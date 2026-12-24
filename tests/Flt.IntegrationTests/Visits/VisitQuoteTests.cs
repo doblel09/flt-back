@@ -189,7 +189,8 @@ public class VisitQuoteTests
         Assert.Equal("Covered", (await Json(await Quote(client))).GetProperty("status").GetString());
 
         travel.Meters = 25100;
-        Assert.Equal("OutOfZone", (await Json(await Quote(client))).GetProperty("status").GetString());
+        var other = new { latitude = 18.40, longitude = -69.90 }; // otro punto: el de antes ya está en la caché (TAR-08)
+        Assert.Equal("OutOfZone", (await Json(await Quote(client, other))).GetProperty("status").GetString());
     }
 
     // --- TAR-06 -----------------------------------------------------------------------------------------

@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IBusinessService, BusinessService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<Pickup.IPickupService, Pickup.PickupService>();
+        services.AddScoped<IVisitRouteResolver, VisitRouteResolver>();
         services.AddScoped<IVisitQuoteService, VisitQuoteService>();
         services.AddScoped<IAgendaService, AgendaService>();
         services.AddScoped<IFailedEmailsService, FailedEmailsService>();

@@ -322,7 +322,8 @@ public class RepairTests : OrdersTestBase
         var hold = await HoldId(api.Client);
         api.Travel.Fails = true;
 
-        var response = await PostRepair(api.Client, Body(await KocomId(api.Client), hold));
+        // TAR-08: el punto de la hora apartada ya está en la caché; el envío es de otro punto, que ya no se puede medir.
+        var response = await PostRepair(api.Client, Body(await KocomId(api.Client), hold, b => { b["latitude"] = 18.4; b["longitude"] = -69.9; }));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(0, await Query(api, db => db.Appointments.CountAsync()));

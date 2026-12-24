@@ -93,6 +93,8 @@ public static class DependencyInjection
         services.AddOptions<TravelOptions>()
             .Bind(configuration.GetSection(TravelOptions.SectionName))
             .ValidateOnStart();
+        services.AddSingleton<IRouteQuota, InMemoryRouteQuota>(); // TAR-09: el contador va en memoria por ahora
+        services.AddSingleton<IRouteCache, InMemoryRouteCache>(); // TAR-08
         if (string.Equals(configuration[$"{TravelOptions.SectionName}:Provider"], "StraightLine", StringComparison.OrdinalIgnoreCase))
             services.AddSingleton<ITravelTimeProvider, StraightLineTravelTimeProvider>();
         else
