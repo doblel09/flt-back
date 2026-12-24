@@ -34,7 +34,7 @@ public abstract class StoreTestBase : EquipmentTestBase
     /// <summary>Un punto activo con las horas de mañana publicadas (08:00 a 17:00) y el cupo dado.</summary>
     protected static async Task<Guid> NewPoint(OrdersApi api, int capacity = 2, bool active = true, string name = "Punto de prueba", bool publish = true)
     {
-        var body = new { name, address = "Calle Ficticia 123, Santo Domingo Este", hourlyCapacity = capacity };
+        var body = new { name, address = "Calle Ficticia 123, Santo Domingo Este", hourlyCapacity = capacity, latitude = 18.4861, longitude = -69.8312 };
         var created = await AsAdministrator(api, HttpMethod.Post, "/v1/panel/pickup-points", body);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = (await Json(created)).GetProperty("id").GetGuid();
@@ -45,7 +45,7 @@ public abstract class StoreTestBase : EquipmentTestBase
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         }
 
-        if (!active) Assert.Equal(HttpStatusCode.OK, (await AsAdministrator(api, HttpMethod.Put, $"/v1/panel/pickup-points/{id}", new { name, address = body.address, hourlyCapacity = capacity, isActive = false })).StatusCode);
+        if (!active) Assert.Equal(HttpStatusCode.OK, (await AsAdministrator(api, HttpMethod.Put, $"/v1/panel/pickup-points/{id}", new { name, address = body.address, hourlyCapacity = capacity, isActive = false, latitude = 18.4861, longitude = -69.8312 })).StatusCode);
         return id;
     }
 

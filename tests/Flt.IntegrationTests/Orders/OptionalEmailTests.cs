@@ -121,7 +121,7 @@ public class RepairOptionalEmailTests : OrdersTestBase
     }
 
     [Fact]
-    public async Task REP_08_an_email_given_later_is_saved_in_the_customer_that_had_none()
+    public async Task REP_08_an_email_given_later_creates_a_new_customer_and_is_never_saved_in_the_one_found_by_phone()
     {
         // Cambiada por seguridad: un correo nunca se guarda en un cliente encontrado solo por teléfono (quien conozca un teléfono ajeno recibiría los correos del dueño).
         using var api = await CreateOrders();

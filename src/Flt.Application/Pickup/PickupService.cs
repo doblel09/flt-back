@@ -31,7 +31,7 @@ public sealed class PickupService(IPickupStore store, IAvailabilityStore blocks,
 
         return points
             .Where(p => FreeSlots(p, window, allBlocks.Where(b => b.PickupPointId == p.Id).ToList(), bookings.Where(b => b.PickupPointId == p.Id).ToList()).Any(day => day.Slots.Count > 0))
-            .Select(p => new PublicPickupPointDto(p.Id, p.Name, p.Address))
+            .Select(p => new PublicPickupPointDto(p.Id, p.Name, p.Address, p.Latitude, p.Longitude))
             .ToList();
     }
 
@@ -71,12 +71,12 @@ public sealed class PickupService(IPickupStore store, IAvailabilityStore blocks,
     public async Task<PickupPointDto> CreateAsync(SavePickupPointRequest request, CancellationToken cancellationToken)
     {
         EnsureValid(request);
-        var point = PickupPoint.Create(request.Name!, request.Address!, request.HourlyCapacity!.Value);
+        var point = PickupPoint.Create(request.Name!, request.Address!, request.HourlyCapacity!.Value, request.Latitude!.Value, request.Longitude!.Value);
         store.AddPoint(point);
         audit.Record(Entity, point.Id.ToString(), "Created", null, point.Name);
         if (request.IsActive == false)
         {
-            point.Update(point.Name, point.Address, point.HourlyCapacity, false);
+            point.Update(point.Name, point.Address, point.HourlyCapacity, false, point.Latitude!.Value, point.Longitude!.Value);
             audit.Record(Entity, point.Id.ToString(), "Deactivated", point.Name, point.Name);
         }
 
@@ -92,13 +92,16 @@ public sealed class PickupService(IPickupStore store, IAvailabilityStore blocks,
         var key = id.ToString();
         var (name, address, capacity) = (request.Name!.Trim(), request.Address!.Trim(), request.HourlyCapacity!.Value);
         var isActive = request.IsActive ?? point.IsActive;
+        var (latitude, longitude) = (request.Latitude!.Value, request.Longitude!.Value);
         if (point.Name != name) audit.Record(Entity, key, "Updated.Name", point.Name, name);
         if (point.Address != address) audit.Record(Entity, key, "Updated.Address", point.Address, address);
         if (point.HourlyCapacity != capacity)
             audit.Record(Entity, key, "Updated.HourlyCapacity", point.HourlyCapacity.ToString(CultureInfo.InvariantCulture), capacity.ToString(CultureInfo.InvariantCulture));
+        if (point.Latitude != latitude || point.Longitude != longitude)
+            audit.Record(Entity, key, "Updated.Location", Location(point.Latitude, point.Longitude), Location(latitude, longitude));
         if (point.IsActive != isActive) audit.Record(Entity, key, isActive ? "Activated" : "Deactivated", point.Name, name);
 
-        point.Update(name, address, capacity, isActive);
+        point.Update(name, address, capacity, isActive, latitude, longitude);
         await store.SaveAsync(cancellationToken);
         return ToDto(point);
     }
@@ -163,17 +166,20 @@ public sealed class PickupService(IPickupStore store, IAvailabilityStore blocks,
 
     private static void EnsureValid(SavePickupPointRequest request)
     {
-        var invalid = PickupPoint.Validate(request.Name, request.Address, request.HourlyCapacity);
+        var invalid = PickupPoint.Validate(request.Name, request.Address, request.HourlyCapacity, request.Latitude, request.Longitude);
         if (invalid.Count > 0)
             throw new ApiException(HttpStatusCode.BadRequest, ErrorCodes.InvalidPickupPoint,
-                $"Revisa el punto: escribe el nombre (hasta {PickupPoint.MaxNameLength} letras), la dirección (hasta {PickupPoint.MaxAddressLength}) y un cupo por hora de 1 o más.",
+                $"Revisa el punto: escribe el nombre (hasta {PickupPoint.MaxNameLength} letras), la dirección (hasta {PickupPoint.MaxAddressLength}), un cupo por hora de 1 o más y la ubicación en el mapa.",
                 new { fields = invalid });
     }
 
     private static ApiException NotFound()
         => new(HttpStatusCode.NotFound, ErrorCodes.PickupPointNotFound, "No encontramos ese punto de recogida.");
 
-    private static PickupPointDto ToDto(PickupPoint p) => new(p.Id, p.Name, p.Address, p.HourlyCapacity, p.IsActive);
+    private static PickupPointDto ToDto(PickupPoint p) => new(p.Id, p.Name, p.Address, p.HourlyCapacity, p.IsActive, p.Latitude, p.Longitude);
+
+    private static string? Location(double? latitude, double? longitude)
+        => latitude is null || longitude is null ? null : string.Create(CultureInfo.InvariantCulture, $"{latitude}, {longitude}");
 
     private static string Format(int minute) => $"{minute / 60:00}:{minute % 60:00}";
 }

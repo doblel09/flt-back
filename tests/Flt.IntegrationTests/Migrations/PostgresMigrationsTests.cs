@@ -90,6 +90,18 @@ public class PostgresMigrationsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TIE_08_the_location_migration_keeps_existing_points_with_empty_coordinates()
+    {
+        await using (var before = NewFltContext())
+            await before.GetService<IMigrator>().MigrateAsync("20261224161722_OptionalCustomerEmail");
+        await Exec("INSERT INTO public.\"PickupPoints\" (\"Id\", \"Name\", \"Address\", \"HourlyCapacity\", \"IsActive\") VALUES (gen_random_uuid(), 'Punto antiguo', 'Calle Ficticia 9', 2, true)");
+
+        await using (var after = NewFltContext()) await after.Database.MigrateAsync();
+
+        Assert.Equal(["Punto antiguo|null|null"], await Query("SELECT \"Name\" || '|' || COALESCE(\"Latitude\"::text, 'null') || '|' || COALESCE(\"Longitude\"::text, 'null') FROM public.\"PickupPoints\""));
+    }
+
+    [Fact]
     public async Task Identity_migrations_apply_to_an_empty_database_without_errors()
     {
         await using var db = NewIdentityContext();

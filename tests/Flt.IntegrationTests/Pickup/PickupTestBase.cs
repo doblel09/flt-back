@@ -16,6 +16,10 @@ public abstract class PickupTestBase : SettingsTestBase
     protected static readonly DateOnly Today = new(2026, 3, 10);
     protected static readonly Guid SalespersonId = Guid.Parse("cccccccc-0000-0000-0000-000000000003");
 
+    /// <summary>Una ubicación ficticia en Santo Domingo Este (TIE-08).</summary>
+    protected const double Latitude = 18.4861;
+    protected const double Longitude = -69.8312;
+
     protected static string D(int offset) => Today.AddDays(offset).ToString("yyyy-MM-dd");
 
     protected static object Block(string start, string end) => new { start, end };
@@ -25,9 +29,9 @@ public abstract class PickupTestBase : SettingsTestBase
 
     protected static async Task<Guid> CreatePoint(HttpClient client, string name = "Punto de prueba", int capacity = 2, bool active = true)
     {
-        var created = await Json(await AsAdmin(client, HttpMethod.Post, "/v1/panel/pickup-points", new { name, address = "Calle Ficticia 123, Santo Domingo Este", hourlyCapacity = capacity }));
+        var created = await Json(await AsAdmin(client, HttpMethod.Post, "/v1/panel/pickup-points", new { name, address = "Calle Ficticia 123, Santo Domingo Este", hourlyCapacity = capacity, latitude = Latitude, longitude = Longitude }));
         var id = created.GetProperty("id").GetGuid();
-        if (!active) await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{id}", new { name, address = "Calle Ficticia 123, Santo Domingo Este", hourlyCapacity = capacity, isActive = false });
+        if (!active) await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{id}", new { name, address = "Calle Ficticia 123, Santo Domingo Este", hourlyCapacity = capacity, isActive = false, latitude = Latitude, longitude = Longitude });
         return id;
     }
 

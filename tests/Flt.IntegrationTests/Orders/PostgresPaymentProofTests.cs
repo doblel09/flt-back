@@ -89,7 +89,7 @@ public class PostgresPaymentProofTests : IAsyncLifetime
         using (var scope = api.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FltDbContext>();
-            var point = PickupPoint.Create("Punto de prueba", "Calle Ficticia 123, Santo Domingo Este", 5);
+            var point = PickupPoint.Create("Punto de prueba", "Calle Ficticia 123, Santo Domingo Este", 5, 18.4861, -69.8312);
             db.PickupPoints.Add(point);
             db.AvailabilityBlocks.Add(AvailabilityBlock.Create(Area.Electronics, Tomorrow, new TimeOnly(8, 0), new TimeOnly(17, 0), point.Id));
             db.BankAccounts.Add(BankAccount.Create("Banco de Prueba", "000-111-222", "FLT Pruebas"));

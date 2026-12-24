@@ -8,8 +8,8 @@ namespace Flt.IntegrationTests.Pickup;
 /// <summary>Los puntos de recogida en el panel (solo el administrador): crear, listar, cambiar, validar y dejar historial.</summary>
 public class PickupPointsPanelTests : PickupTestBase
 {
-    private static object Body(string? name = "Punto de prueba", string? address = "Calle Ficticia 123", int? capacity = 2, bool? isActive = null)
-        => new { name, address, hourlyCapacity = capacity, isActive };
+    private static object Body(string? name = "Punto de prueba", string? address = "Calle Ficticia 123", int? capacity = 2, bool? isActive = null, double? latitude = Latitude, double? longitude = Longitude)
+        => new { name, address, hourlyCapacity = capacity, isActive, latitude, longitude };
 
     [Fact]
     public async Task There_are_no_points_at_the_start()

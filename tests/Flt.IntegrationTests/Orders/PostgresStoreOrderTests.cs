@@ -74,7 +74,7 @@ public class PostgresStoreOrderTests : IAsyncLifetime
     {
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FltDbContext>();
-        var point = PickupPoint.Create(name, "Calle Ficticia 123, Santo Domingo Este", capacity);
+        var point = PickupPoint.Create(name, "Calle Ficticia 123, Santo Domingo Este", capacity, 18.4861, -69.8312);
         db.PickupPoints.Add(point);
         db.AvailabilityBlocks.Add(AvailabilityBlock.Create(Area.Electronics, Tomorrow, new TimeOnly(8, 0), new TimeOnly(17, 0), point.Id));
         await db.SaveChangesAsync();

@@ -39,12 +39,13 @@ public class PickupRulesTests
     [Fact]
     public void A_valid_point_is_created_active_and_trimmed()
     {
-        var point = PickupPoint.Create("  Punto de prueba ", " Calle Ficticia 1 ", 3);
+        var point = PickupPoint.Create("  Punto de prueba ", " Calle Ficticia 1 ", 3, 18.4861, -69.8312);
 
         Assert.Equal("Punto de prueba", point.Name);
         Assert.Equal("Calle Ficticia 1", point.Address);
         Assert.Equal(3, point.HourlyCapacity);
         Assert.True(point.IsActive);
+        Assert.Equal((18.4861, -69.8312), (point.Latitude, point.Longitude));
     }
 
     [Theory]
@@ -57,18 +58,37 @@ public class PickupRulesTests
     [InlineData("Punto", "Calle 1", null, "hourlyCapacity")]
     public void Name_address_and_a_capacity_of_at_least_one_are_required(string? name, string? address, int? capacity, string field)
     {
-        Assert.Contains(field, PickupPoint.Validate(name, address, capacity));
+        Assert.Contains(field, PickupPoint.Validate(name, address, capacity, 18.4, -69.8));
         if (name is not null && address is not null && capacity is not null)
-            Assert.Throws<ArgumentException>(() => PickupPoint.Create(name, address, capacity.Value));
+            Assert.Throws<ArgumentException>(() => PickupPoint.Create(name, address, capacity.Value, 18.4, -69.8));
     }
 
     [Fact]
     public void Texts_over_the_limit_are_invalid()
     {
-        Assert.Contains("name", PickupPoint.Validate(new string('a', PickupPoint.MaxNameLength + 1), "Calle 1", 1));
-        Assert.Contains("address", PickupPoint.Validate("Punto", new string('a', PickupPoint.MaxAddressLength + 1), 1));
-        Assert.Empty(PickupPoint.Validate(new string('a', PickupPoint.MaxNameLength), new string('a', PickupPoint.MaxAddressLength), 1));
+        Assert.Contains("name", PickupPoint.Validate(new string('a', PickupPoint.MaxNameLength + 1), "Calle 1", 1, 18.4, -69.8));
+        Assert.Contains("address", PickupPoint.Validate("Punto", new string('a', PickupPoint.MaxAddressLength + 1), 1, 18.4, -69.8));
+        Assert.Empty(PickupPoint.Validate(new string('a', PickupPoint.MaxNameLength), new string('a', PickupPoint.MaxAddressLength), 1, 18.4, -69.8));
     }
+
+    [Theory]
+    [InlineData(null, -69.8, "latitude")]
+    [InlineData(18.4, null, "longitude")]
+    [InlineData(90.1, -69.8, "latitude")]
+    [InlineData(-90.1, -69.8, "latitude")]
+    [InlineData(18.4, 180.1, "longitude")]
+    [InlineData(18.4, -180.1, "longitude")]
+    [InlineData(double.NaN, -69.8, "latitude")]
+    public void TIE_08_the_location_is_required_and_inside_its_range(double? latitude, double? longitude, string field)
+    {
+        Assert.Equal([field], PickupPoint.Validate("Punto", "Calle 1", 1, latitude, longitude));
+    }
+
+    [Theory]
+    [InlineData(90, 180)]
+    [InlineData(-90, -180)]
+    public void TIE_08_the_edges_of_the_range_are_valid(double latitude, double longitude)
+        => Assert.Empty(PickupPoint.Validate("Punto", "Calle 1", 1, latitude, longitude));
 
     // --- las recogidas ---------------------------------------------------------------------------------
 

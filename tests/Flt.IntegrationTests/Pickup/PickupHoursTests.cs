@@ -69,7 +69,7 @@ public class PickupHoursTests : PickupTestBase
         await Publish(client, inactive, 1, Block("09:00", "10:00"));
         await Publish(client, full, 1, Block("09:00", "10:00"));
         await Publish(client, partlyFull, 1, Block("09:00", "11:00"));
-        await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{inactive}", new { name = "Inactivo", address = "Calle Ficticia 1", hourlyCapacity = 2, isActive = false });
+        await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{inactive}", new { name = "Inactivo", address = "Calle Ficticia 1", hourlyCapacity = 2, isActive = false, latitude = Latitude, longitude = Longitude });
         await AddBookings(factory, point: full, dayOffset: 1, hour: 9, count: 1);
         await AddBookings(factory, point: partlyFull, dayOffset: 1, hour: 9, count: 1);
 
@@ -89,7 +89,7 @@ public class PickupHoursTests : PickupTestBase
 
         var entry = (await Json(await client.GetAsync("/v1/pickup-points")))[0];
 
-        Assert.Equal(["address", "id", "name"], entry.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["address", "id", "latitude", "longitude", "name"], entry.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal("Punto Ficticio", entry.GetProperty("name").GetString());
         Assert.Equal("Calle Ficticia 123, Santo Domingo Este", entry.GetProperty("address").GetString());
     }
@@ -116,10 +116,10 @@ public class PickupHoursTests : PickupTestBase
         var client = factory.CreateClient();
         var point = await CreatePoint(client);
         await Publish(client, point, 1, Block("09:00", "10:00"));
-        await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{point}", new { name = "Punto de prueba", address = "Calle Ficticia 1", hourlyCapacity = 2, isActive = false });
+        await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{point}", new { name = "Punto de prueba", address = "Calle Ficticia 1", hourlyCapacity = 2, isActive = false, latitude = Latitude, longitude = Longitude });
         Assert.Empty(await PublicPointIds(client));
 
-        await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{point}", new { name = "Punto de prueba", address = "Calle Ficticia 1", hourlyCapacity = 2, isActive = true });
+        await AsAdmin(client, HttpMethod.Put, $"/v1/panel/pickup-points/{point}", new { name = "Punto de prueba", address = "Calle Ficticia 1", hourlyCapacity = 2, isActive = true, latitude = Latitude, longitude = Longitude });
 
         Assert.Equal(["09:00"], await SlotsOf(client, point, 1));
     }
