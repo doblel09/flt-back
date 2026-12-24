@@ -40,6 +40,8 @@ public static class EmailContent
         => hasAppointment ? "Tu cita está pendiente. Te escribiremos cuando la aprobemos."
             : "Tu solicitud está pendiente. Te escribiremos para coordinar la visita.";
 
+    public static string VisitFeeDiscountNote => "Si decides proceder con la reparación luego de una cotización, este monto se descuenta.";
+
     public static string OrderReceivedCancelNote(bool hasAppointment)
         => hasAppointment ? "Puedes cancelar desde ese enlace hasta 6 horas antes de la cita." : "Desde ese enlace puedes ver el estado de tu orden.";
 

@@ -20,7 +20,11 @@
     }
     @if (Model.Total is not null)
     {
-        <EmailDetail Label="@(Model.IsEquipment || Model.IsStore ? "Total de tu compra" : "Pagas al recibir la visita")" Value="@Model.Total" Strong="true" />
+        <EmailDetail Label="@(Model.IsEquipment || Model.IsStore ? "Total de tu compra" : "Pagas después de recibir la visita")" Value="@Model.Total" Strong="true" />
+        @if (!Model.IsEquipment && !Model.IsStore)
+        {
+            <EmailRow Bottom="12" Muted="true">@EmailContent.VisitFeeDiscountNote</EmailRow>
+        }
     }
     <EmailRow Bottom="12"> </EmailRow>
     <EmailButton Url="@Model.OrderLink" Label="@EmailContent.OrderReceivedButton" />

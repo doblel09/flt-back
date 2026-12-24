@@ -126,7 +126,7 @@ public class StoreOrderTests : StoreTestBase
         foreach (var text in new[] { "0001", "Compra de electrónicos", "Para recoger: Miércoles 11, 10:00 a. m.", "Punto: Punto Norte, Calle Ficticia 123", "Efectivo al recoger", "Total de tu compra: RD$37,000", "hasta 6 horas antes", "48 horas" })
             Assert.Contains(text, customerMail.Text);
         Assert.DoesNotContain("Dirección:", customerMail.Text);
-        Assert.DoesNotContain("Pagas al recibir la visita", customerMail.Text);
+        Assert.DoesNotContain("Pagas después de recibir la visita", customerMail.Text);
         Assert.DoesNotContain("<b>", customerMail.Html);
         Assert.Equal("Nueva orden 0001", salespersonMail.Subject);
         foreach (var text in new[] { "Equipos: 2 × Teléfono de prueba", "Recoge: Miércoles 11, 10:00 a. m.", "Punto Norte", "Total: RD$37,000" })

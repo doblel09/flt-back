@@ -33,7 +33,8 @@ internal static class EmailText
             model.IsStore ? $"Para recoger: {model.PickupAt}" : "",
             model.IsStore ? $"Punto: {model.PickupPoint}" : "",
             model.IsStore ? $"Pago: {model.Payment}" : $"Dirección: {model.Address}",
-            model.Total is null ? "" : $"{(model.IsEquipment || model.IsStore ? "Total de tu compra" : "Pagas al recibir la visita")}: {model.Total}",
+            model.Total is null ? "" : $"{(model.IsEquipment || model.IsStore ? "Total de tu compra" : "Pagas después de recibir la visita")}: {model.Total}",
+            model.Total is null || model.IsEquipment || model.IsStore ? "" : EmailContent.VisitFeeDiscountNote,
         }.Where(l => l.Length > 0)),
         $"{EmailContent.OrderReceivedButton}:\n{model.OrderLink}",
         model.IsStore ? EmailContent.OrderReceivedStoreCancelNote(model.Payment == "Transferencia") : EmailContent.OrderReceivedCancelNote(model.Appointment is not null));

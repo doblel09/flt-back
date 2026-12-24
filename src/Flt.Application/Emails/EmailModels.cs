@@ -54,7 +54,7 @@ public sealed record OrderReceivedModel : IEmailModel
     /// <summary>«RD$1,420». Vacío si no hubo cobro.</summary>
     public string? Total { get; init; }
 
-    /// <summary>021: una compra de equipos no se paga al recibir la visita; el pago inicial se acuerda después.</summary>
+    /// <summary>021: una compra de equipos no se paga después de recibir la visita; el pago inicial se acuerda después.</summary>
     public bool IsEquipment { get; init; }
 
     /// <summary>025: una orden de tienda se recoge en un punto: no lleva dirección ni visita; trae el punto, la hora y la forma de pago.</summary>

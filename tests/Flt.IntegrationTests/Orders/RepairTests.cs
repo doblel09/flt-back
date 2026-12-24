@@ -66,7 +66,7 @@ public class RepairTests : OrdersTestBase
         var technicianMail = await renderer.RenderAsync(await providers[EmailTemplate.NewOrder].BuildAsync(queued.Single(e => e.Template == EmailTemplate.NewOrder)));
 
         Assert.Equal("Recibimos tu solicitud", customerMail.Subject);
-        foreach (var text in new[] { "0001", "Evaluación de intercomunicador", "Miércoles 11, 8:00 a. m.", "Calle Duarte 12, Los Mameyes, Santo Domingo Este", "RD$1,420", "/mi-orden/" })
+        foreach (var text in new[] { "0001", "Evaluación de intercomunicador", "Miércoles 11, 8:00 a. m.", "Calle Duarte 12, Los Mameyes, Santo Domingo Este", "RD$1,420", "Pagas después de recibir la visita", "este monto se descuenta", "/mi-orden/" })
         {
             Assert.Contains(text, customerMail.Html);
             Assert.Contains(text, customerMail.Text);
