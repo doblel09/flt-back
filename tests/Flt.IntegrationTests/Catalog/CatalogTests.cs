@@ -179,6 +179,7 @@ public class CatalogTests : CatalogTestBase
 
         Assert.Equal(System.Text.Json.JsonValueKind.Null, without.GetProperty("warranty").ValueKind);
         Assert.Equal("365 días de garantía. Cubre defectos de fábrica.", with.GetProperty("warranty").GetString());
+        Assert.Equal("Garantía", with.GetProperty("warrantyLabel").GetString()); // GAR-03: sin cambio para intercomunicación
     }
 
     [Fact]

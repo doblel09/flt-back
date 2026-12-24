@@ -375,5 +375,57 @@ public class ElectronicsTests : CatalogTestBase
         Assert.Equal(HttpStatusCode.OK, set.StatusCode);
         Assert.Equal(JsonValueKind.Null, without.GetProperty("warranty").ValueKind);
         Assert.Equal("30 días de garantía. Cubre fallas de fábrica.", with.GetProperty("warranty").GetString());
+        Assert.Equal(JsonValueKind.Null, without.GetProperty("warrantyLabel").ValueKind);
+        Assert.Equal("Garantía", with.GetProperty("warrantyLabel").GetString());
+    }
+
+    private static async Task SetElectronicsWarranty(Api api, int? days, int? usedDays, string? coverage, string? exclusions)
+    {
+        var set = await Send(api, HttpMethod.Put, "/v1/panel/warranties",
+            new { warranties = new[] { new { type = "Electronics", days, usedDays, coverage, exclusions } } });
+        Assert.Equal(HttpStatusCode.OK, set.StatusCode);
+    }
+
+    private static async Task<JsonElement> PublicDetail(Api api, Guid id) => await Json(await Send(api, HttpMethod.Get, $"/v1/products/{id}", role: null));
+
+    [Fact]
+    public async Task GAR_03_a_used_electronic_with_used_days_shows_them()
+    {
+        using var api = Create();
+        var id = IdOf(await CreateProduct(api, Electronic(usage: "Used", condition: "Un rayón"), Seller));
+        await SetElectronicsWarranty(api, 30, 15, "fallas de fábrica", "golpes");
+
+        var detail = await PublicDetail(api, id);
+
+        Assert.Equal("15 días de garantía. Cubre fallas de fábrica. No cubre golpes.", detail.GetProperty("warranty").GetString());
+        Assert.Equal("Garantía", detail.GetProperty("warrantyLabel").GetString());
+    }
+
+    [Fact]
+    public async Task GAR_03_a_used_electronic_without_used_days_shows_only_the_conditions()
+    {
+        using var api = Create();
+        var id = IdOf(await CreateProduct(api, Electronic(usage: "Used", condition: "Un rayón"), Seller));
+        await SetElectronicsWarranty(api, 30, null, "fallas de fábrica", "golpes");
+
+        var detail = await PublicDetail(api, id);
+
+        var text = detail.GetProperty("warranty").GetString()!;
+        Assert.Equal("Cubre fallas de fábrica. No cubre golpes.", text);
+        Assert.DoesNotContain("30", text);
+        Assert.Equal("Condiciones", detail.GetProperty("warrantyLabel").GetString());
+    }
+
+    [Fact]
+    public async Task GAR_03_a_used_electronic_without_used_days_nor_conditions_has_no_warranty_row()
+    {
+        using var api = Create();
+        var id = IdOf(await CreateProduct(api, Electronic(usage: "Used", condition: "Un rayón"), Seller));
+        await SetElectronicsWarranty(api, 30, null, null, null);
+
+        var detail = await PublicDetail(api, id);
+
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("warranty").ValueKind);
+        Assert.Equal(JsonValueKind.Null, detail.GetProperty("warrantyLabel").ValueKind);
     }
 }

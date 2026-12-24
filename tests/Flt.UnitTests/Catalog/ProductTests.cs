@@ -112,4 +112,49 @@ public class ProductTests
 
         Assert.Equal("365 días de garantía. Cubre defectos de fábrica. No cubre daños por agua.", warranty.BuildCatalogText());
     }
+
+    private static Warranty Electronics(int? days, int? usedDays, string? coverage, string? exclusions)
+    {
+        var warranty = Warranty.CreateEmpty(InvoiceType.Electronics);
+        warranty.Update(days, usedDays, coverage, exclusions);
+        return warranty;
+    }
+
+    [Fact]
+    public void GAR_03_a_new_electronic_uses_the_new_days_and_the_warranty_label()
+    {
+        var warranty = Electronics(30, 15, "fallas de fábrica", "golpes");
+
+        Assert.Equal("30 días de garantía. Cubre fallas de fábrica. No cubre golpes.", warranty.BuildCatalogText(used: false));
+        Assert.Equal("Garantía", warranty.CatalogLabel(used: false));
+    }
+
+    [Fact]
+    public void GAR_03_a_used_electronic_with_used_days_uses_them()
+    {
+        var warranty = Electronics(30, 15, "fallas de fábrica", "golpes");
+
+        Assert.Equal("15 días de garantía. Cubre fallas de fábrica. No cubre golpes.", warranty.BuildCatalogText(used: true));
+        Assert.Equal("Garantía", warranty.CatalogLabel(used: true));
+    }
+
+    [Fact]
+    public void GAR_03_a_used_electronic_without_used_days_shows_only_the_conditions()
+    {
+        var warranty = Electronics(30, null, "fallas de fábrica", "golpes");
+
+        var text = warranty.BuildCatalogText(used: true);
+
+        Assert.Equal("Cubre fallas de fábrica. No cubre golpes.", text);
+        Assert.DoesNotContain("garantía", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("30", text);
+        Assert.Equal("Condiciones", warranty.CatalogLabel(used: true));
+    }
+
+    [Fact]
+    public void GAR_03_a_used_electronic_without_days_nor_conditions_has_no_text()
+    {
+        Assert.Null(Electronics(30, null, null, null).BuildCatalogText(used: true));
+        Assert.Null(Electronics(null, 15, null, null).BuildCatalogText(used: false));
+    }
 }

@@ -18,7 +18,8 @@ public sealed record ProductImageDto(Guid Id, string Url);
 public sealed record ProductDetailDto(
     Guid Id, string Name, string? Model, string? Category, string? CategoryName, Guid? BrandId, string? BrandName, decimal Price,
     bool InstallationIncluded, int InstallMinutes, bool Available, IReadOnlyList<string> PropertyTypes, string? Description, string? Includes,
-    string? Warranty, IReadOnlyList<ProductImageDto> Images, string? Usage = null, string? Condition = null);
+    string? Warranty, IReadOnlyList<ProductImageDto> Images, string? Usage = null, string? Condition = null,
+    string? WarrantyLabel = null);
 
 /// <summary>Lo que ve el panel: todo, con la existencia exacta y el estado.</summary>
 public sealed record ProductAdminDto(

@@ -66,10 +66,12 @@ public sealed class CatalogService(IProductStore store, IFileStorage storage, St
 
         var brands = (await store.ListBrandsAsync(product.BrandId.HasValue ? [product.BrandId.Value] : [], cancellationToken)).ToDictionary(b => b.Id);
         var photos = (await store.ListPhotosAsync([product.Id], cancellationToken)).OrderBy(f => f.Position);
-        var warranty = (product.Area == Area.Electronics
+        var configured = product.Area == Area.Electronics
             ? await store.FindElectronicsWarrantyAsync(cancellationToken)
-            : await store.FindNewEquipmentWarrantyAsync(cancellationToken))?.BuildCatalogText();
-        return _mapper.Detail(product, brands, photos, warranty);
+            : await store.FindNewEquipmentWarrantyAsync(cancellationToken);
+        var used = product.Area == Area.Electronics && product.Usage == ProductUsage.Used;
+        var warranty = configured?.BuildCatalogText(used);
+        return _mapper.Detail(product, brands, photos, warranty, warranty is null ? null : configured!.CatalogLabel(used));
     }
 
     /// <summary>Valores separados por coma; uno que no existe marca el campo.</summary>

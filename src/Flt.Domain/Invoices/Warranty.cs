@@ -77,14 +77,19 @@ public sealed class Warranty
     }
 
     /// <summary>El texto del catálogo (sin fecha de factura): «90 días de garantía. Cubre … No cubre …». Vacío si no está configurada.</summary>
-    public string? BuildCatalogText()
+    public string? BuildCatalogText(bool used = false)
     {
-        if (Days is not > 0) return null;
-        var parts = new List<string> { $"{DaysText(Days.Value)} de garantía." };
+        var days = used ? UsedDays : Days;
+        var parts = new List<string>();
+        if (days is > 0) parts.Add($"{DaysText(days.Value)} de garantía.");
+        else if (!used) return null;
         if (Coverage is not null) parts.Add($"Cubre {Coverage.TrimEnd('.')}.");
         if (Exclusions is not null) parts.Add($"No cubre {Exclusions.TrimEnd('.')}.");
-        return string.Join(' ', parts);
+        return parts.Count == 0 ? null : string.Join(' ', parts);
     }
+
+    /// <summary>«Condiciones» para un usado sin días (no se habla de garantía); «Garantía» en los demás casos.</summary>
+    public string CatalogLabel(bool used = false) => used && UsedDays is not > 0 ? "Condiciones" : "Garantía";
 
     private static string DaysText(int days) => days == 1 ? "1 día" : $"{days} días";
 
