@@ -3,6 +3,8 @@ using Flt.Infrastructure.Identity;
 using Flt.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -47,6 +49,44 @@ public class PostgresMigrationsTests : IAsyncLifetime
 
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.NotEmpty(await db.Database.GetAppliedMigrationsAsync());
+    }
+
+    private async Task Exec(string sql)
+    {
+        await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    [Fact]
+    public async Task REP_08_the_customer_migration_fills_the_phone_column_of_existing_customers_and_lets_empty_emails_repeat()
+    {
+        await using (var before = NewFltContext())
+            await before.GetService<IMigrator>().MigrateAsync("20261223180658_AddPaymentProofs");
+        await Exec("INSERT INTO public.\"Customers\" (\"Id\", \"Name\", \"Phone\", \"Email\", \"NormalizedEmail\") VALUES " +
+                   "(gen_random_uuid(), 'Ana', '8095550100', 'ana@correo.com', 'ana@correo.com'), (gen_random_uuid(), 'Borrado', '', 'borrado-1@datos-borrados.invalid', 'borrado-1@datos-borrados.invalid')");
+
+        await using (var after = NewFltContext()) await after.Database.MigrateAsync();
+
+        Assert.Equal(["8095550100", ""], await Query("SELECT \"NormalizedPhone\" FROM public.\"Customers\" ORDER BY \"Name\""));
+        await Exec("INSERT INTO public.\"Customers\" (\"Id\", \"Name\", \"Phone\", \"Email\", \"NormalizedEmail\", \"NormalizedPhone\") VALUES " +
+                   "(gen_random_uuid(), 'Uno', '8295550101', '', '', '8295550101'), (gen_random_uuid(), 'Dos', '8495550102', '', '', '8495550102')");
+        await Assert.ThrowsAsync<PostgresException>(() => Exec("INSERT INTO public.\"Customers\" (\"Id\", \"Name\", \"Phone\", \"Email\", \"NormalizedEmail\", \"NormalizedPhone\") VALUES " +
+                   "(gen_random_uuid(), 'Repetida', '8095550100', 'ana@correo.com', 'ana@correo.com', '8095550100')"));
+    }
+
+    [Fact]
+    public async Task REP_08_rolling_back_the_customer_migration_works_even_with_several_customers_without_email()
+    {
+        await using (var db = NewFltContext()) await db.Database.MigrateAsync();
+        await Exec("INSERT INTO public.\"Customers\" (\"Id\", \"Name\", \"Phone\", \"Email\", \"NormalizedEmail\", \"NormalizedPhone\") VALUES " +
+                   "(gen_random_uuid(), 'Uno', '8295550101', '', '', '8295550101'), (gen_random_uuid(), 'Dos', '8495550102', '', '', '8495550102')");
+
+        await using (var db = NewFltContext())
+            await db.GetService<IMigrator>().MigrateAsync("20261223180658_AddPaymentProofs");
+
+        Assert.Equal(2, (await Query("SELECT \"NormalizedEmail\" FROM public.\"Customers\" WHERE \"NormalizedEmail\" <> ''")).Count);
     }
 
     [Fact]

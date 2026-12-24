@@ -108,6 +108,34 @@ public class DataErasureTests
     }
 
     [Fact]
+    public void REP_08_a_customer_without_email_is_anonymized_and_leaves_no_phone_behind()
+    {
+        var customer = Customer.Create("Ana Pérez", "8095550100", "");
+        Assert.False(customer.HasEmail);
+        Assert.Equal("8095550100", customer.NormalizedPhone);
+
+        customer.Anonymize();
+
+        Assert.Equal(DataErasure.ErasedName, customer.Name);
+        Assert.Equal("", customer.Phone);
+        Assert.Equal("", customer.NormalizedPhone);
+        Assert.DoesNotContain("8095550100", customer.Email + customer.NormalizedEmail);
+    }
+
+    [Fact]
+    public void REP_08_a_customer_keeps_the_saved_email_when_the_contact_is_updated()
+    {
+        var withEmail = Customer.Create("Ana", "809-555-0100", "Ana@correo.com");
+        withEmail.UpdateContact("Ana M.", "8095550100");
+        Assert.Equal(("Ana M.", "Ana@correo.com", "ana@correo.com"), (withEmail.Name, withEmail.Email, withEmail.NormalizedEmail));
+
+        // Un cliente sin correo sigue sin él: el correo solo se guarda al crear o al unir por correo.
+        var without = Customer.Create("Luis", "8095550101", "");
+        without.UpdateContact("Luis G.", "8095550101");
+        Assert.Equal(("", ""), (without.Email, without.NormalizedEmail));
+    }
+
+    [Fact]
     public void SEG_07_the_free_text_and_the_visit_point_are_cleared()
     {
         var repair = RepairRequest.Create(Guid.NewGuid(), null, "Kocom", "KS-100", [RepairSymptom.NoRing], "Suena raro desde que se mojó", PropertyType.House);

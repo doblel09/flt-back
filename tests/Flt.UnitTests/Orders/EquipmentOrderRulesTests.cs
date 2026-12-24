@@ -46,7 +46,15 @@ public class EquipmentOrderRulesTests
     {
         var input = new EquipmentOrderInput(null, null, null, null, null, null, null, null, false);
 
-        Assert.Equal(["address", "city", "location", "name", "phone", "email", "paymentMethod", "acceptedTerms"], EquipmentOrderRules.InvalidFields(input));
+        Assert.Equal(["address", "city", "location", "name", "phone", "paymentMethod", "acceptedTerms"], EquipmentOrderRules.InvalidFields(input));
+    }
+
+    [Fact]
+    public void REP_08_the_email_is_optional_in_a_purchase()
+    {
+        Assert.Empty(EquipmentOrderRules.InvalidFields(Valid(i => i with { Email = null })));
+        Assert.Empty(EquipmentOrderRules.InvalidFields(Valid(i => i with { Email = "" })));
+        Assert.Equal(["phone"], EquipmentOrderRules.InvalidFields(Valid(i => i with { Phone = "", Email = "" })));
     }
 
     [Fact]

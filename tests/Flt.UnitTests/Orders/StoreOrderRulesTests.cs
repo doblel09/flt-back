@@ -20,6 +20,15 @@ public class StoreOrderRulesTests
     public void Every_missing_or_wrong_field_is_named_in_the_order_of_the_screen()
         => Assert.Equal(["name", "phone", "email", "paymentMethod", "acceptedTerms"], StoreOrderRules.InvalidFields(new StoreOrderInput(" ", "123", "correo", null, false)));
 
+    [Fact]
+    public void REP_08_the_email_is_optional_in_a_store_order()
+    {
+        Assert.Empty(StoreOrderRules.InvalidFields(Valid(i => i with { Email = null })));
+        Assert.Empty(StoreOrderRules.InvalidFields(Valid(i => i with { Email = "" })));
+        Assert.Equal(["email"], StoreOrderRules.InvalidFields(Valid(i => i with { Email = "correo" })));
+        Assert.Equal(["phone"], StoreOrderRules.InvalidFields(Valid(i => i with { Phone = null, Email = null })));
+    }
+
     [Theory]
     [InlineData(1, true)]
     [InlineData(10, true)]

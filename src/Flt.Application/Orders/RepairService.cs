@@ -62,16 +62,7 @@ public sealed class RepairService(
         var phone = RepairRequestRules.NormalizePhone(request.Phone)!;
         var email = (request.Email ?? "").Trim();
 
-        var customer = await orders.FindCustomerByEmailAsync(email.ToLowerInvariant(), cancellationToken);
-        if (customer is null)
-        {
-            customer = Customer.Create(name, phone, email);
-            orders.AddCustomer(customer);
-        }
-        else
-        {
-            customer.Update(name, phone, email);
-        }
+        var customer = await CustomerMatching.FindOrCreateAsync(orders, name, phone, email, cancellationToken);
 
         var orderId = Guid.NewGuid();
         var number = await orders.NextNumberAsync(cancellationToken);
@@ -106,7 +97,7 @@ public sealed class RepairService(
         {
             var order = await orders.FindOrderAsync(orderId, cancellationToken);
             var customer = order is null ? null : await orders.FindCustomerAsync(order.CustomerId, cancellationToken);
-            if (customer is not null) await emails.EnqueueAsync(EmailTemplate.OrderReceived, customer.Email, EmailReferenceType.Order, orderId, cancellationToken);
+            if (customer is { HasEmail: true }) await emails.EnqueueAsync(EmailTemplate.OrderReceived, customer.Email, EmailReferenceType.Order, orderId, cancellationToken);
 
             foreach (var technician in (await users.ListAsync(cancellationToken)).Where(u => u.IsActive && u.Role == Role.Technician))
                 await emails.EnqueueAsync(EmailTemplate.NewOrder, technician.Email, EmailReferenceType.Order, orderId, cancellationToken);

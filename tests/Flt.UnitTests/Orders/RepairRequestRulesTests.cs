@@ -19,8 +19,25 @@ public class RepairRequestRulesTests
     {
         var empty = new RepairRequestInput(false, null, [], null, null, null, null, null, null, null, null, null, null, false, 0);
 
-        Assert.Equal(["symptoms", "propertyType", "address", "city", "location", "name", "phone", "email", "paymentMethod", "acceptedTerms"], RepairRequestRules.InvalidFields(empty));
+        Assert.Equal(["symptoms", "propertyType", "address", "city", "location", "name", "phone", "paymentMethod", "acceptedTerms"], RepairRequestRules.InvalidFields(empty));
     }
+
+    [Fact]
+    public void REP_08_the_email_is_optional_but_a_written_one_must_be_valid()
+    {
+        Assert.Empty(RepairRequestRules.InvalidFields(Valid(r => r with { Email = null })));
+        Assert.Empty(RepairRequestRules.InvalidFields(Valid(r => r with { Email = "" })));
+        Assert.Empty(RepairRequestRules.InvalidFields(Valid(r => r with { Email = "   " })));
+        Assert.Equal(["email"], RepairRequestRules.InvalidFields(Valid(r => r with { Email = "ana@" })));
+        Assert.Equal(["phone"], RepairRequestRules.InvalidFields(Valid(r => r with { Phone = null, Email = null })));
+    }
+
+    [Theory]
+    [InlineData("809-555-0100", "8095550100")]
+    [InlineData("8095550100", "8095550100")]
+    [InlineData("+1 (809) 555-0100", "8095550100")]
+    public void REP_08_the_same_phone_written_differently_normalizes_to_the_same_digits(string input, string expected)
+        => Assert.Equal(expected, RepairRequestRules.NormalizePhone(input));
 
     [Fact]
     public void REP_06_other_brand_needs_a_written_name()

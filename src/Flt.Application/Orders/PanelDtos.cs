@@ -7,7 +7,7 @@ public sealed record OrderListItemDto(
     Guid Id, string Number, string Customer, string Type, string Status, decimal? Total, string? AppointmentStart, string? AppointmentStatus,
     string? PickupStart = null, string? PickupPoint = null);
 
-public sealed record PanelCustomerDto(string Name, string Phone, string Email);
+public sealed record PanelCustomerDto(string Name, string Phone, string? Email);
 
 public sealed record PanelAppointmentDto(
     Guid Id, string Date, string Start, string End, string Status, string? Reason, DateTime? ProposalExpiresAt, string? RequestedDate, string? RequestedStart);

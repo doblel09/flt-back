@@ -21,7 +21,7 @@ public static class StoreOrderRules
         var bad = new List<string>();
         if (RepairRequestRules.Clean(input.Name).Length is 0 or > RepairRequestRules.MaxNameLength) bad.Add("name");
         if (RepairRequestRules.NormalizePhone(input.Phone) is null) bad.Add("phone");
-        if (!RepairRequestRules.IsValidEmail(input.Email)) bad.Add("email");
+        if (!RepairRequestRules.IsValidOptionalEmail(input.Email)) bad.Add("email");
         if (input.PaymentMethod is null) bad.Add("paymentMethod");
         if (!input.AcceptedTerms) bad.Add("acceptedTerms");
         return bad;

@@ -170,7 +170,7 @@ public class StoreOrderTests : StoreTestBase
             (["date", "start"], b => { b["date"] = null; b["start"] = null; }),
             (["items"], b => b["items"] = Array.Empty<object>()),
             (["items"], b => b["items"] = null),
-            (["name", "phone", "email", "acceptedTerms", "pickupPointId", "items"], b => { b["name"] = ""; b["phone"] = ""; b["email"] = ""; b["acceptedTerms"] = false; b["pickupPointId"] = null; b["items"] = null; }),
+            (["name", "phone", "acceptedTerms", "pickupPointId", "items"], b => { b["name"] = ""; b["phone"] = ""; b["email"] = ""; b["acceptedTerms"] = false; b["pickupPointId"] = null; b["items"] = null; }),
         ];
 
         foreach (var (fields, change) in cases)

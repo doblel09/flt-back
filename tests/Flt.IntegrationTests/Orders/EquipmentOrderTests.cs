@@ -316,7 +316,7 @@ public class EquipmentOrderTests : EquipmentTestBase
 
         var all = await PostEquipment(api.Client, new Dictionary<string, object?> { ["acceptedTerms"] = false });
         Assert.Equal(HttpStatusCode.BadRequest, all.StatusCode);
-        Assert.Equal(["address", "city", "location", "name", "phone", "email", "paymentMethod", "acceptedTerms", "items"], await Fields(all));
+        Assert.Equal(["address", "city", "location", "name", "phone", "paymentMethod", "acceptedTerms", "items"], await Fields(all));
 
         var intercom = await NewProduct(api);
         var terms = await PostEquipment(api.Client, EquipmentBody(null, [Item(intercom)], b => b["acceptedTerms"] = false));

@@ -102,7 +102,7 @@ public class RepairTests : OrdersTestBase
         var response = await PostRepair(api.Client, new Dictionary<string, object?> { ["acceptedTerms"] = false });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(["otherBrand", "symptoms", "propertyType", "address", "city", "location", "name", "phone", "email", "paymentMethod", "acceptedTerms"], await Fields(response));
+        Assert.Equal(["otherBrand", "symptoms", "propertyType", "address", "city", "location", "name", "phone", "paymentMethod", "acceptedTerms"], await Fields(response));
     }
 
     [Fact]

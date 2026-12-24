@@ -9,6 +9,9 @@ public interface IOrderStore
 {
     Task<Customer?> FindCustomerByEmailAsync(string normalizedEmail, CancellationToken cancellationToken);
 
+    /// <summary>REP-08: el cliente sin correo se une por su teléfono (solo cifras).</summary>
+    Task<Customer?> FindCustomerByPhoneAsync(string normalizedPhone, CancellationToken cancellationToken);
+
     void AddCustomer(Customer customer);
 
     void AddOrder(Order order);

@@ -146,7 +146,11 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.Phone).HasMaxLength(10).IsRequired();
             e.Property(x => x.Email).HasMaxLength(RepairRequestRules.MaxEmailLength).IsRequired();
             e.Property(x => x.NormalizedEmail).HasMaxLength(RepairRequestRules.MaxEmailLength).IsRequired();
-            e.HasIndex(x => x.NormalizedEmail).IsUnique();
+            e.Property(x => x.NormalizedPhone).HasMaxLength(10).IsRequired();
+            e.Ignore(x => x.HasEmail);
+            // REP-08: el correo es opcional. Único solo entre los clientes que lo tienen; el teléfono se busca con un índice que puede repetirse.
+            e.HasIndex(x => x.NormalizedEmail).IsUnique().HasFilter("\"NormalizedEmail\" <> ''");
+            e.HasIndex(x => x.NormalizedPhone);
         });
 
         modelBuilder.Entity<Order>(e =>

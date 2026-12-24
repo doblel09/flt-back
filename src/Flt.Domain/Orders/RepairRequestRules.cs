@@ -41,6 +41,9 @@ public static class RepairRequestRules
         return MailAddress.TryCreate(value, out var parsed) && parsed.Address == value && Regex.IsMatch(value, @"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$");
     }
 
+    /// <summary>REP-08: el correo es opcional. Vacío se acepta; si se escribió algo, debe estar bien escrito.</summary>
+    public static bool IsValidOptionalEmail(string? email) => string.IsNullOrWhiteSpace(email) || IsValidEmail(email);
+
     /// <summary>Los nombres de los campos con problema, en el orden de la pantalla. Vacío si todo está bien.</summary>
     public static IReadOnlyList<string> InvalidFields(RepairRequestInput r)
     {
@@ -55,7 +58,7 @@ public static class RepairRequestRules
         if (r.Latitude is not (>= -90 and <= 90) || r.Longitude is not (>= -180 and <= 180)) bad.Add("location");
         if (Clean(r.Name).Length is 0 or > MaxNameLength) bad.Add("name");
         if (NormalizePhone(r.Phone) is null) bad.Add("phone");
-        if (!IsValidEmail(r.Email)) bad.Add("email");
+        if (!IsValidOptionalEmail(r.Email)) bad.Add("email");
         if (r.PaymentMethod is null) bad.Add("paymentMethod");
         if (r.PhotoCount > MaxPhotos) bad.Add("photos");
         if (!r.AcceptedTerms) bad.Add("acceptedTerms");

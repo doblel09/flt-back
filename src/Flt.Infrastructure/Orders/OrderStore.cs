@@ -13,6 +13,13 @@ public sealed class OrderStore(FltDbContext db) : IOrderStore
     public Task<Customer?> FindCustomerByEmailAsync(string normalizedEmail, CancellationToken cancellationToken)
         => db.Customers.FirstOrDefaultAsync(c => c.NormalizedEmail == normalizedEmail, cancellationToken);
 
+    public Task<Customer?> FindCustomerByPhoneAsync(string normalizedPhone, CancellationToken cancellationToken)
+        => db.Customers.Where(c => c.NormalizedPhone == normalizedPhone)
+            .OrderBy(c => c.NormalizedEmail != "") // primero los que no tienen correo
+            .ThenByDescending(c => db.Orders.Where(o => o.CustomerId == c.Id).Max(o => (DateTime?)o.CreatedAtUtc)) // el más reciente
+            .ThenBy(c => c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public void AddCustomer(Customer customer) => db.Customers.Add(customer);
 
     public void AddOrder(Order order) => db.Orders.Add(order);

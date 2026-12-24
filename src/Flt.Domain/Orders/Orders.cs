@@ -29,8 +29,13 @@ public sealed class Customer
     public string Phone { get; private set; } = "";
     public string Email { get; private set; } = "";
 
-    /// <summary>El correo en minúsculas: «Ana@x.com» y «ana@x.com» son la misma persona.</summary>
+    /// <summary>El correo en minúsculas: «Ana@x.com» y «ana@x.com» son la misma persona. Vacío si no dio correo (REP-08).</summary>
     public string NormalizedEmail { get; private set; } = "";
+
+    /// <summary>El celular en solo cifras, para unir al cliente que no dio correo (REP-08). No es único.</summary>
+    public string NormalizedPhone { get; private set; } = "";
+
+    public bool HasEmail => Email.Length > 0;
 
     public static Customer Create(string name, string phone, string email)
     {
@@ -41,17 +46,25 @@ public sealed class Customer
 
     public void Update(string name, string phone, string email)
     {
-        Name = name;
-        Phone = phone;
+        UpdateContact(name, phone);
         Email = email;
         NormalizedEmail = email.ToLowerInvariant();
     }
 
-    /// <summary>SEG-07, SEG-08: deja de ser una persona identificable. El correo lleva el identificador para no repetirse (es único) y no se puede revertir.</summary>
+    /// <summary>Nombre y teléfono; el correo guardado no cambia.</summary>
+    public void UpdateContact(string name, string phone)
+    {
+        Name = name;
+        Phone = phone;
+        NormalizedPhone = new string(phone.Where(char.IsDigit).ToArray());
+    }
+
+    /// <summary>SEG-07, SEG-08: deja de ser una persona identificable. El correo lleva el identificador para no repetirse (es único) y no se puede revertir; el teléfono no queda en ninguna columna.</summary>
     public void Anonymize()
     {
         Name = DataErasure.ErasedName;
         Phone = "";
+        NormalizedPhone = "";
         Email = $"borrado-{Id:N}@datos-borrados.invalid";
         NormalizedEmail = Email;
     }

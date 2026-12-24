@@ -377,7 +377,7 @@ public sealed class OrderManagementService(
         try
         {
             var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken);
-            if (customer is not null) await emails.EnqueueAsync(EmailTemplate.AppointmentUpdated, customer.Email, EmailReferenceType.Order, order.Id, cancellationToken);
+            if (customer is { HasEmail: true }) await emails.EnqueueAsync(EmailTemplate.AppointmentUpdated, customer.Email, EmailReferenceType.Order, order.Id, cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -429,7 +429,7 @@ public sealed class OrderManagementService(
         return new OrderDetailDto(
             order.Id, RepairRequestRules.FormatNumber(order.Number), order.Status.ToString(), OrderTexts.ServiceOf(order), repair?.BrandName ?? "", repair?.Model,
             repair?.SymptomList.Select(s => s.ToString()).ToList() ?? [], repair?.Description, repair?.PropertyType.ToString() ?? "",
-            new PanelCustomerDto(customer.Name, customer.Phone, customer.Email), order.Address, order.City, order.Reference, order.Latitude, order.Longitude,
+            new PanelCustomerDto(customer.Name, customer.Phone, customer.HasEmail ? customer.Email : null), order.Address, order.City, order.Reference, order.Latitude, order.Longitude,
             order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total, order.PaymentMethod.ToString(),
             appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc),
             order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null,

@@ -527,6 +527,11 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<string>("NormalizedPhone")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasMaxLength(10)
@@ -535,7 +540,10 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedEmail")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"NormalizedEmail\" <> ''");
+
+                    b.HasIndex("NormalizedPhone");
 
                     b.ToTable("Customers", "public");
                 });

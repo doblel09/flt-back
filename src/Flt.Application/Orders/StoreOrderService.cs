@@ -49,16 +49,7 @@ public sealed class StoreOrderService(
             var name = RepairRequestRules.Clean(request.Name);
             var phone = RepairRequestRules.NormalizePhone(request.Phone)!;
             var email = (request.Email ?? "").Trim();
-            var customer = await orders.FindCustomerByEmailAsync(email.ToLowerInvariant(), cancellationToken);
-            if (customer is null)
-            {
-                customer = Customer.Create(name, phone, email);
-                orders.AddCustomer(customer);
-            }
-            else
-            {
-                customer.Update(name, phone, email);
-            }
+            var customer = await CustomerMatching.FindOrCreateAsync(orders, name, phone, email, cancellationToken);
 
             number = await orders.NextNumberAsync(cancellationToken);
             order = Order.CreateStore(
@@ -128,7 +119,7 @@ public sealed class StoreOrderService(
         {
             var order = await orders.FindOrderAsync(orderId, cancellationToken);
             var customer = order is null ? null : await orders.FindCustomerAsync(order.CustomerId, cancellationToken);
-            if (customer is not null) await emails.EnqueueAsync(EmailTemplate.OrderReceived, customer.Email, EmailReferenceType.Order, orderId, cancellationToken);
+            if (customer is { HasEmail: true }) await emails.EnqueueAsync(EmailTemplate.OrderReceived, customer.Email, EmailReferenceType.Order, orderId, cancellationToken);
 
             foreach (var salesperson in (await users.ListAsync(cancellationToken)).Where(u => u.IsActive && u.Role == Role.Salesperson))
                 await emails.EnqueueAsync(EmailTemplate.NewOrder, salesperson.Email, EmailReferenceType.Order, orderId, cancellationToken);
@@ -144,7 +135,7 @@ public sealed class StoreOrderService(
         try
         {
             var customer = await orders.FindCustomerAsync(order.CustomerId, cancellationToken);
-            if (customer is not null) await emails.EnqueueAsync(EmailTemplate.StoreOrderReleased, customer.Email, EmailReferenceType.Order, order.Id, cancellationToken);
+            if (customer is { HasEmail: true }) await emails.EnqueueAsync(EmailTemplate.StoreOrderReleased, customer.Email, EmailReferenceType.Order, order.Id, cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

@@ -315,7 +315,8 @@ public sealed partial class InvoiceService(
         string? phone = null;
         if (name is not null && name.Length > RepairRequestRules.MaxNameLength) invalid.Add("customerName");
         if (name is null && forIssue) invalid.Add("customerName");
-        if (email is null ? forIssue : !RepairRequestRules.IsValidEmail(email)) invalid.Add("customerEmail");
+        // REP-08: el cliente de una orden puede no tener correo; la factura sin orden sigue pidiéndolo.
+        if (email is null ? forIssue && order is null :!RepairRequestRules.IsValidEmail(email)) invalid.Add("customerEmail");
         if (phoneText is not null) phone = RepairRequestRules.NormalizePhone(phoneText);
         if (phoneText is null ? forIssue : phone is null) invalid.Add("customerPhone");
 
