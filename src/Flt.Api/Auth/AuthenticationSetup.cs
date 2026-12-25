@@ -14,7 +14,8 @@ public static class AuthenticationSetup
     /// </summary>
     public static IServiceCollection AddFltAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer()
+            .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, Flt.Api.Bot.ChatbotKeyHandler>(Flt.Api.Bot.ChatbotKeyDefaults.Scheme, _ => { }); // 027
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<AuthOptions, IClock>((jwt, auth, clock) =>
             {

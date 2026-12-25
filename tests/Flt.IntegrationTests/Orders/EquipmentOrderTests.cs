@@ -327,14 +327,14 @@ public class EquipmentOrderTests : EquipmentTestBase
     }
 
     [Fact]
-    public async Task EQU_03_the_channel_is_web_or_chatbot_and_the_emails_describe_the_purchase()
+    public async Task BOT_09_EQU_03_a_chatbot_header_does_not_change_the_channel_and_the_emails_describe_the_purchase()
     {
         using var api = await CreateOrders();
         var intercom = await NewProduct(api, "Videoportero Kocom", 6500m);
         var items = new[] { Item(intercom, 2) };
-        await PostEquipment(api.Client, EquipmentBody(await HoldFor(api.Client, items), items, b => b["name"] = "Ana <b>Pérez</b>"), chatbot: "bot-1");
+        await PostEquipment(api.Client, EquipmentBody(await HoldFor(api.Client, items), items, b => b["name"] = "Ana <b>Pérez</b>"), forgedChatbotHeader: "bot-1");
 
-        Assert.Equal(OrderChannel.Chatbot, (await Query(api, db => db.Orders.SingleAsync())).Channel);
+        Assert.Equal(OrderChannel.Web, (await Query(api, db => db.Orders.SingleAsync())).Channel);
         var queued = await Query(api, db => db.OutgoingEmails.ToListAsync());
         Assert.Equal(2, queued.Count);
         using var scope = api.Factory.Services.CreateScope();

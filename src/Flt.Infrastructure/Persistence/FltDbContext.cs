@@ -20,6 +20,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
 
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+    public DbSet<Flt.Domain.Chatbot.ApiKey> ApiKeys => Set<Flt.Domain.Chatbot.ApiKey>();
     public DbSet<ServiceRates> ServiceRates => Set<ServiceRates>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
     public DbSet<Brand> Brands => Set<Brand>();
@@ -83,6 +84,22 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             // El historial de una entidad, y el de un usuario.
             e.HasIndex(x => new { x.EntityType, x.EntityId, x.CreatedAt });
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<Flt.Domain.Chatbot.ApiKey>(e =>
+        {
+            e.ToTable("ApiKeys");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(Flt.Domain.Chatbot.ApiKey.MaxNameLength).IsRequired();
+            e.Property(x => x.Prefix).HasMaxLength(Flt.Domain.Chatbot.ApiKey.PrefixLength).IsRequired();
+            e.Property(x => x.KeyHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Scope).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.CreatedAtUtc).HasConversion(UtcDate.ToDb, UtcDate.FromDb);
+            e.Property(x => x.RevokedAtUtc).HasConversion(UtcDate.ToNullableDb, UtcDate.FromNullableDb);
+            e.Property(x => x.LastUsedAtUtc).HasConversion(UtcDate.ToNullableDb, UtcDate.FromNullableDb);
+            // Sin llave foránea: el usuario vive en otro schema y otro contexto (Identity).
+            // Una búsqueda por huella en cada petición del chatbot; única por si dos claves nacieran iguales.
+            e.HasIndex(x => x.KeyHash).IsUnique();
         });
 
         modelBuilder.Entity<ServiceRates>(e =>

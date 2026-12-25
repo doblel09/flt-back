@@ -66,4 +66,9 @@ public static class ErrorCodes
     public const string InvalidPickupPoint = "PUNTO_INVALIDO";
     public const string PickupPointNotFound = "PUNTO_NO_ENCONTRADO";
     public const string ProofNotFound = "COMPROBANTE_NO_ENCONTRADO";
+    public const string InvalidApiKey = "CLAVE_INVALIDA";
+    public const string InvalidApiKeyName = "CLAVE_NOMBRE_INVALIDO";
+    public const string ApiKeyLimitReached = "CLAVES_ACTIVAS_MAXIMAS";
+    public const string ApiKeyNotFound = "CLAVE_NO_ENCONTRADA";
+    public const string ConversationRequired = "CONVERSACION_REQUERIDA";
 }

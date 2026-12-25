@@ -42,10 +42,10 @@ public abstract class EquipmentTestBase : OrdersTestBase
         return body;
     }
 
-    protected static Task<HttpResponseMessage> PostEquipment(HttpClient client, Dictionary<string, object?> body, string? chatbot = null)
+    protected static Task<HttpResponseMessage> PostEquipment(HttpClient client, Dictionary<string, object?> body, string? forgedChatbotHeader = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/v1/orders/equipment") { Content = JsonContent.Create(body) };
-        if (chatbot is not null) request.Headers.Add("X-Chatbot-Client", chatbot);
+        if (forgedChatbotHeader is not null) request.Headers.Add("X-Chatbot-Client", forgedChatbotHeader); // BOT-09: no debe cambiar nada
         return client.SendAsync(request);
     }
 

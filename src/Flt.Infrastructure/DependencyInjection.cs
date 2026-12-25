@@ -85,6 +85,9 @@ public static class DependencyInjection
         // Historial de cambios (006).
         services.AddScoped<IAuditStore, AuditStore>();
 
+        // Clave del chatbot (027).
+        services.AddScoped<Flt.Application.Chatbot.IApiKeyStore, Flt.Infrastructure.Chatbot.ApiKeyStore>();
+
         // Ajustes del negocio (007).
         services.AddScoped<ISettingsStore, SettingsStore>();
 

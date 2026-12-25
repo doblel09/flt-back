@@ -15,6 +15,11 @@ public static class AuthorizationSetup
             o.AddPolicy(AuthorizationPolicies.CanAccessElectronics, p => p.RequireAssertion(c => CanAccess(c.User, Area.Electronics)));
             o.AddPolicy(AuthorizationPolicies.CanAccessPanel, p => p.RequireAssertion(c => CanAccess(c.User, Area.Intercom) || CanAccess(c.User, Area.Electronics)));
             o.AddPolicy(AuthorizationPolicies.RequireAdministrator, p => p.RequireAssertion(c => HasRole(c.User, Role.Administrator)));
+            // 027: solo la clave del chatbot. No lleva rol: ninguna política del panel la acepta, y esta no acepta una cuenta.
+            o.AddPolicy(AuthorizationPolicies.ChatbotOnly, p => p
+                .AddAuthenticationSchemes(Flt.Api.Bot.ChatbotKeyDefaults.Scheme)
+                .RequireAuthenticatedUser()
+                .RequireClaim(Flt.Api.Bot.ChatbotKeyDefaults.ScopeClaim, "Chatbot"));
         });
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, JsonAuthorizationResultHandler>();
         return services;

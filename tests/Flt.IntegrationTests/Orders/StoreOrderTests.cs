@@ -87,17 +87,17 @@ public class StoreOrderTests : StoreTestBase
     }
 
     [Fact]
-    public async Task TIE_02_the_channel_is_web_or_chatbot_and_the_same_email_is_the_same_customer()
+    public async Task BOT_09_TIE_02_a_chatbot_header_does_not_change_the_channel_and_the_same_email_is_the_same_customer()
     {
         using var api = await CreateStore();
         var phone = await NewElectronic(api);
         var point = await NewPoint(api);
 
-        await PostStore(api.Client, StoreBody(point, [Item(phone)], "09:00"), chatbot: "bot-1");
+        await PostStore(api.Client, StoreBody(point, [Item(phone)], "09:00"), forgedChatbotHeader: "bot-1");
         await PostStore(api.Client, StoreBody(point, [Item(phone)], "11:00", b => b["name"] = "Ana María Pérez"));
 
         var orders = await Query(api, db => db.Orders.AsNoTracking().OrderBy(o => o.Number).ToListAsync());
-        Assert.Equal([OrderChannel.Chatbot, OrderChannel.Web], orders.Select(o => o.Channel));
+        Assert.Equal([OrderChannel.Web, OrderChannel.Web], orders.Select(o => o.Channel));
         Assert.Equal(1, await Query(api, db => db.Customers.CountAsync()));
         Assert.Equal("Ana María Pérez", (await Query(api, db => db.Customers.SingleAsync())).Name);
     }

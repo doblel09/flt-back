@@ -120,6 +120,22 @@ public class PostgresMigrationsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BOT_10_the_api_key_migration_creates_the_table_with_a_unique_hash_and_rolls_back()
+    {
+        await using var db = NewFltContext();
+        await db.Database.MigrateAsync();
+        var hash = new string('a', 64);
+        await Exec($"INSERT INTO public.\"ApiKeys\" (\"Id\", \"Name\", \"Prefix\", \"KeyHash\", \"Scope\", \"IsActive\", \"CreatedAtUtc\", \"CreatedByUserId\") VALUES ('{Guid.NewGuid()}', 'n8n', 'flt_bot_abcd', '{hash}', 'Chatbot', true, now(), '{Guid.NewGuid()}')");
+
+        // Dos claves con la misma huella no caben: la base lo garantiza, no solo el servicio.
+        var duplicate = await Assert.ThrowsAsync<PostgresException>(() => Exec($"INSERT INTO public.\"ApiKeys\" (\"Id\", \"Name\", \"Prefix\", \"KeyHash\", \"Scope\", \"IsActive\", \"CreatedAtUtc\", \"CreatedByUserId\") VALUES ('{Guid.NewGuid()}', 'otra', 'flt_bot_abcd', '{hash}', 'Chatbot', true, now(), '{Guid.NewGuid()}')"));
+        Assert.Equal("23505", duplicate.SqlState);
+
+        await db.GetService<IMigrator>().MigrateAsync("20261224192411_ElectronicsBrandName"); // la anterior
+        Assert.Empty(await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'ApiKeys'"));
+    }
+
+    [Fact]
     public async Task Identity_migrations_apply_to_an_empty_database_without_errors()
     {
         await using var db = NewIdentityContext();
@@ -159,7 +175,7 @@ public class PostgresMigrationsTests : IAsyncLifetime
         Assert.Contains("UserRoles", identityTables);
         Assert.Contains("Sessions", identityTables);
         // En `public` no cae ninguna tabla de Identity: solo el historial y las tablas del negocio.
-        Assert.Equal(["Appointments", "AuditEntries", "AvailabilityBlocks", "BankAccounts", "Brands", "BusinessProfiles", "Customers", "Files", "InvoiceLines", "Invoices", "OrderLines", "OrderNotes", "Orders", "OutgoingEmails", "PaymentProofs", "Payments", "PickupBookings", "PickupPoints", "Products", "RepairRequests", "ServiceRates", "SlotHolds", "Warranties", "__EFMigrationsHistory"],
+        Assert.Equal(["ApiKeys", "Appointments", "AuditEntries", "AvailabilityBlocks", "BankAccounts", "Brands", "BusinessProfiles", "Customers", "Files", "InvoiceLines", "Invoices", "OrderLines", "OrderNotes", "Orders", "OutgoingEmails", "PaymentProofs", "Payments", "PickupBookings", "PickupPoints", "Products", "RepairRequests", "ServiceRates", "SlotHolds", "Warranties", "__EFMigrationsHistory"],
             await Query("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1"));
     }
 }

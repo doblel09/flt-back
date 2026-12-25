@@ -72,6 +72,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 app.UseFltErrorHandling();
 app.UseCors();
 app.UseAuthentication();
+app.UseMiddleware<Flt.Api.Bot.ChatbotKeyMiddleware>(); // 027: en /v1/bot solo vale la clave
 app.UseRateLimiter(); // después de saber quién es: el límite general cuenta por cuenta
 app.UseAuthorization();
 app.MapControllers();

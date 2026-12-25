@@ -13,4 +13,7 @@ public static class RateLimitPolicies
     public const string PasswordLink = "PasswordLink";
     public const string Orders = "Orders";
     public const string Chatbot = "Chatbot";
+
+    /// <summary>Todo lo de una clave del chatbot, sumadas sus conversaciones (global).</summary>
+    public const string ChatbotKey = "ChatbotKey";
 }

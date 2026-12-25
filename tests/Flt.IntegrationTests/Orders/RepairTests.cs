@@ -133,14 +133,14 @@ public class RepairTests : OrdersTestBase
     }
 
     [Fact]
-    public async Task REP_01_the_channel_is_web_or_chatbot()
+    public async Task BOT_09_REP_01_a_chatbot_header_does_not_make_the_order_a_chatbot_order()
     {
         using var api = await CreateOrders();
         var kocom = await KocomId(api.Client);
 
-        await PostRepair(api.Client, Body(kocom, await HoldId(api.Client, "08:00")), chatbot: "bot-1");
+        await PostRepair(api.Client, Body(kocom, await HoldId(api.Client, "08:00")), forgedChatbotHeader: "bot-1");
 
-        Assert.Equal(OrderChannel.Chatbot, (await Query(api, db => db.Orders.SingleAsync())).Channel);
+        Assert.Equal(OrderChannel.Web, (await Query(api, db => db.Orders.SingleAsync())).Channel);
     }
 
     [Fact]

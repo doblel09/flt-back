@@ -17,9 +17,8 @@ public sealed class StoreOrdersController(IStoreOrderService store) : Controller
     [ProducesResponseType<StoreOrderCreatedDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> Create(CreateStoreOrderRequest request, CancellationToken cancellationToken)
     {
-        // El chatbot se identifica con su cabecera; toda otra solicitud viene de la web.
-        var channel = Request.Headers.ContainsKey(RateLimitingSetup.ChatbotClientHeader) ? OrderChannel.Chatbot : OrderChannel.Web;
-        var created = await store.CreateAsync(request, channel, cancellationToken);
+        // BOT-09: el canal lo decide el servidor, no una cabecera. Las rutas públicas son siempre de la web.
+        var created = await store.CreateAsync(request, OrderChannel.Web, cancellationToken);
         return Created($"/v1/orders/{created.Id}", created);
     }
 

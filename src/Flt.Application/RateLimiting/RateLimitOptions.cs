@@ -11,7 +11,7 @@ public sealed class RateLimitRule
 
 /// <summary>
 /// Los límites de uso (LIM-04): están en la configuración del servidor, no en el código. Cambiar uno y reiniciar basta.
-/// Panel se cuenta por cuenta; Public, AuthAttempts, PasswordLink y Orders, por visitante; Chatbot, por cliente de la conversación.
+/// Panel se cuenta por cuenta; Public, AuthAttempts, PasswordLink y Orders, por visitante; Chatbot, por clave y conversación; ChatbotKey, por clave (027).
 /// </summary>
 public sealed class RateLimitOptions
 {
@@ -23,6 +23,9 @@ public sealed class RateLimitOptions
     public RateLimitRule PasswordLink { get; set; } = new() { PermitLimit = 5, WindowSeconds = 3600 };
     public RateLimitRule Orders { get; set; } = new() { PermitLimit = 5, WindowSeconds = 3600 };
     public RateLimitRule Chatbot { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
+
+    /// <summary>Todo lo que hace una clave del chatbot, sumadas todas sus conversaciones (027).</summary>
+    public RateLimitRule ChatbotKey { get; set; } = new() { PermitLimit = 600, WindowSeconds = 60 };
 
     /// <summary>
     /// Direcciones (o redes, como 10.0.0.0/8) desde las que llega el túnel de Cloudflare. Solo de ahí se acepta
