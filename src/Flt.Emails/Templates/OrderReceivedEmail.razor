@@ -18,6 +18,10 @@
     {
         <EmailDetail Label="Dirección" Value="@Model.Address" />
     }
+    @if (Model.Channel is not null)
+    {
+        <EmailDetail Label="Canal" Value="@Model.Channel" Highlight="@(Model.Channel == "Chatbot")" />
+    }
     @if (Model.Total is not null)
     {
         <EmailDetail Label="@(Model.IsEquipment || Model.IsStore ? "Total de tu compra" : "Pagas después de recibir la visita")" Value="@Model.Total" Strong="true" />

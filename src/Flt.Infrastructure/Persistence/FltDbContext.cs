@@ -21,6 +21,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<OutgoingEmail> OutgoingEmails => Set<OutgoingEmail>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Flt.Domain.Chatbot.ApiKey> ApiKeys => Set<Flt.Domain.Chatbot.ApiKey>();
+    public DbSet<Flt.Domain.Drafts.OrderDraft> OrderDrafts => Set<Flt.Domain.Drafts.OrderDraft>();
     public DbSet<ServiceRates> ServiceRates => Set<ServiceRates>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
     public DbSet<Brand> Brands => Set<Brand>();
@@ -100,6 +101,25 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             // Sin llave foránea: el usuario vive en otro schema y otro contexto (Identity).
             // Una búsqueda por huella en cada petición del chatbot; única por si dos claves nacieran iguales.
             e.HasIndex(x => x.KeyHash).IsUnique();
+        });
+
+        modelBuilder.Entity<Flt.Domain.Drafts.OrderDraft>(e =>
+        {
+            e.ToTable("OrderDrafts");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.ContentJson).IsRequired();
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.IdempotencyKey).HasMaxLength(Flt.Domain.Drafts.OrderDraft.MaxIdempotencyKeyLength).IsRequired();
+            e.Property(x => x.ConversationId).HasMaxLength(100).IsRequired();
+            // Sin llave foránea a la clave ni a la orden: la clave puede anularse y la orden sobrevive al borrador.
+            // Abrir el enlace busca por la huella; el código de creación es único por clave del chatbot (BOR-03).
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.ApiKeyId, x.IdempotencyKey }).IsUnique();
+            e.HasIndex(x => new { x.ApiKeyId, x.ConversationId, x.Status });
+            // La tarea de fondo busca los vencidos y los que ya toca borrar.
+            e.HasIndex(x => x.ExpiresAtUtc);
         });
 
         modelBuilder.Entity<ServiceRates>(e =>
@@ -192,6 +212,8 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.TrackingCode).HasMaxLength(64).IsRequired();
             e.HasIndex(x => x.Number).IsUnique();
             e.HasIndex(x => x.TrackingCode).IsUnique();
+            // 028.5: un borrador del chatbot da una sola orden (los nulos no cuentan). Sin llave foránea: el borrador se borra a los 5 días de vencer.
+            e.HasIndex(x => x.DraftId).IsUnique();
             e.HasIndex(x => x.CustomerId);
             e.HasIndex(x => x.ClosedAtUtc);
             e.Ignore(x => x.IsOpen);
@@ -358,6 +380,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.FileName).HasMaxLength(FileRules.MaxFileNameLength).IsRequired();
             e.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
             e.Property(x => x.OwnerKind).HasMaxLength(24);
+            e.Property(x => x.UploadConversationId).HasMaxLength(100);
             e.HasIndex(x => x.Key).IsUnique();
             // Lo que se consulta: los archivos sin dueño, para borrarlos a las 24 horas.
             e.HasIndex(x => new { x.OwnerId, x.CreatedAtUtc });

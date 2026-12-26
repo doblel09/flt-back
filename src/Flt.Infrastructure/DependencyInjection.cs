@@ -121,6 +121,10 @@ public static class DependencyInjection
         // Catálogo (019).
         services.AddScoped<Flt.Application.Catalog.IProductStore, Flt.Infrastructure.Catalog.ProductStore>();
 
+        // Borradores de orden del chatbot (028.5).
+        services.AddScoped<Flt.Application.Drafts.IOrderDraftStore, Flt.Infrastructure.Drafts.OrderDraftStore>();
+        services.AddSingleton(configuration.GetSection(Flt.Application.Drafts.DraftOptions.SectionName).Get<Flt.Application.Drafts.DraftOptions>() ?? new Flt.Application.Drafts.DraftOptions());
+
         // Archivos (011).
         services.AddFltFiles(configuration);
 

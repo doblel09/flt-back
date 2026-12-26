@@ -16,7 +16,7 @@ public sealed class StoreOrderService(
     IOrderStore orders, IStoreCart cart, IPickupService pickup, ISettingsStore settings, IEmailQueue emails, IUserDirectory users, IClock clock,
     ILogger<StoreOrderService> logger) : IStoreOrderService
 {
-    public async Task<StoreOrderCreatedDto> CreateAsync(CreateStoreOrderRequest request, OrderChannel channel, CancellationToken cancellationToken)
+    public async Task<StoreOrderCreatedDto> CreateAsync(CreateStoreOrderRequest request, OrderChannel channel, CancellationToken cancellationToken, Guid? draftId = null)
     {
         var payment = Enum.TryParse<PaymentMethod>(request.PaymentMethod, true, out var parsedPayment) && Enum.IsDefined(parsedPayment) ? parsedPayment : (PaymentMethod?)null;
         var invalid = StoreOrderRules.InvalidFields(new StoreOrderInput(request.Name, request.Phone, request.Email, payment, request.AcceptedTerms)).ToList();
@@ -55,6 +55,7 @@ public sealed class StoreOrderService(
             order = Order.CreateStore(
                 orderId, number, channel, customer.Id, reservation.Point.Id, reservation.StartUtc,
                 StoreOrderRules.Total(lines.Select(l => (l.Quantity, l.Product.Price))), payment!.Value, RepairRequestRules.TermsVersion, NewTrackingCode(), now);
+            if (draftId is { } fromDraft) order.AttachToDraft(fromDraft); // 028.5: el borrador del que nace; único por borrador
             orders.AddOrder(order);
             foreach (var line in lines)
                 orders.AddLine(OrderLine.Create(orderId, line.Product.Id, line.Product.Name, line.Quantity, line.Product.Price, 0));

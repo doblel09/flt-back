@@ -52,12 +52,19 @@ public static class RateLimitingSetup
             o.AddPolicy(RateLimitPolicies.AuthAttempts, c => Window(c, RateLimitPolicies.AuthAttempts, KeyVisitor, visitors.Resolve(c), limits.AuthAttempts));
             o.AddPolicy(RateLimitPolicies.PasswordLink, c => Window(c, RateLimitPolicies.PasswordLink, KeyVisitor, visitors.Resolve(c), limits.PasswordLink));
             o.AddPolicy(RateLimitPolicies.Orders, c => Window(c, RateLimitPolicies.Orders, KeyVisitor, visitors.Resolve(c), limits.Orders));
+            o.AddPolicy(RateLimitPolicies.DraftLinks, c => Window(c, RateLimitPolicies.DraftLinks, KeyVisitor, visitors.Resolve(c), limits.DraftLinks));
             // LIM-01: por clave y conversación, solo con una clave válida. Sin ella, la cabecera X-Conversation-Id no existe
             // para nosotros: la petición es de un visitante.
             o.AddPolicy(RateLimitPolicies.Chatbot, c =>
                 ChatbotKeyDefaults.TryGetApiKeyId(c.User, out var apiKey)
                     ? Window(c, RateLimitPolicies.Chatbot, KeyConversation, $"{apiKey}/{c.User.FindFirstValue(ChatbotKeyDefaults.ConversationClaim) ?? "-"}", limits.Chatbot)
                     : Window(c, RateLimitPolicies.Chatbot, KeyVisitor, visitors.Resolve(c), limits.Chatbot));
+
+            // 028.5: crear borradores cuenta por clave y conversación (como el límite del chatbot) y, además, sin una clave válida, por visitante.
+            o.AddPolicy(RateLimitPolicies.ChatbotDrafts, c =>
+                ChatbotKeyDefaults.TryGetApiKeyId(c.User, out var apiKey)
+                    ? Window(c, RateLimitPolicies.ChatbotDrafts, KeyConversation, $"{apiKey}/{c.User.FindFirstValue(ChatbotKeyDefaults.ConversationClaim) ?? "-"}", limits.ChatbotDrafts)
+                    : Window(c, RateLimitPolicies.ChatbotDrafts, KeyVisitor, visitors.Resolve(c), limits.ChatbotDrafts));
 
             o.OnRejected = async (context, cancellationToken) =>
             {

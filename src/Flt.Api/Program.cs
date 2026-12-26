@@ -22,6 +22,7 @@ builder.Services.AddFltAuthorization();
 builder.Services.AddFltErrorHandling();
 builder.Services.AddFltRateLimiting();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<Flt.Api.Bot.BotOpenApiBuilder>(); // 028.5: /openapi/bot.json, armado una vez con lo que ve el explorador de la API
 builder.Services.AddScoped<Flt.Application.Visits.IVisitorContext, Flt.Api.Visits.HttpVisitorContext>();
 builder.Services.AddScoped<Flt.Application.Audit.ICurrentUser, Flt.Api.Errors.HttpCurrentUser>();
 
@@ -40,6 +41,10 @@ if (builder.Configuration.GetValue("Privacy:ErasureEnabled", true))
 // Lo que no se recoge se libera 48 horas después de la hora de recogida (TIE-07). Las pruebas la apagan con Store:ReleaseEnabled.
 if (builder.Configuration.GetValue("Store:ReleaseEnabled", true))
     builder.Services.AddHostedService<Flt.Api.Orders.StoreReleaseService>();
+
+// Borradores del chatbot vencidos: se marcan y, a los 5 días de caducar, se borran con sus fotos (BOR-08). Las pruebas lo apagan con Drafts:CleanupEnabled.
+if (builder.Configuration.GetValue("Drafts:CleanupEnabled", true))
+    builder.Services.AddHostedService<Flt.Api.Drafts.OrderDraftCleanupService>();
 
 var app = builder.Build();
 
@@ -71,6 +76,7 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 
 app.UseFltErrorHandling();
 app.UseCors();
+app.UseMiddleware<Flt.Api.Drafts.DraftLinkHeadersMiddleware>(); // 028.5: el enlace de un borrador no se guarda, no se refiere y no se indexa
 app.UseAuthentication();
 app.UseMiddleware<Flt.Api.Bot.ChatbotKeyMiddleware>(); // 027: en /v1/bot solo vale la clave
 app.UseRateLimiter(); // después de saber quién es: el límite general cuenta por cuenta

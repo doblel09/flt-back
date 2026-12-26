@@ -49,7 +49,7 @@ public interface IStoreCart
 public interface IStoreOrderService
 {
     /// <summary>TIE-02, TIE-05: crea la orden con su cliente, sus líneas, la recogida confirmada y la existencia ya descontada. Todo o nada.</summary>
-    Task<StoreOrderCreatedDto> CreateAsync(CreateStoreOrderRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken);
+    Task<StoreOrderCreatedDto> CreateAsync(CreateStoreOrderRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken, Guid? draftId = null);
 
     /// <summary>TIE-02: las cuentas activas donde transferir (banco, titular y número).</summary>
     Task<TransferAccountsDto> ListTransferAccountsAsync(CancellationToken cancellationToken);

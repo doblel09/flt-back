@@ -15,7 +15,7 @@ public sealed class EquipmentOrderService(
     IOrderStore orders, IEquipmentCart cart, IVisitQuoteService quotes, IAgendaService agenda, IEmailQueue emails,
     IUserDirectory users, IClock clock, ILogger<EquipmentOrderService> logger) : IEquipmentOrderService
 {
-    public async Task<OrderCreatedDto> CreateAsync(CreateEquipmentOrderRequest request, OrderChannel channel, CancellationToken cancellationToken)
+    public async Task<OrderCreatedDto> CreateAsync(CreateEquipmentOrderRequest request, OrderChannel channel, CancellationToken cancellationToken, Guid? draftId = null)
     {
         var payment = Enum.TryParse<PaymentMethod>(request.PaymentMethod, true, out var parsedPayment) && Enum.IsDefined(parsedPayment) ? parsedPayment : (PaymentMethod?)null;
         var invalid = EquipmentOrderRules.InvalidFields(new EquipmentOrderInput(
@@ -57,6 +57,7 @@ public sealed class EquipmentOrderService(
             covered ? quote.DistanceKm : null, covered ? 0m : null, // EQU-06: sin tarifa por distancia
             covered ? EquipmentOrderRules.Total(lines.Select(l => l.Facts)) : null,
             payment!.Value, RepairRequestRules.TermsVersion, NewTrackingCode(), now);
+        if (draftId is { } fromDraft) order.AttachToDraft(fromDraft); // 028.5: el borrador del que nace; único por borrador
         orders.AddOrder(order);
         foreach (var line in lines)
             orders.AddLine(OrderLine.Create(orderId, line.Product.Id, line.Product.Name, line.Quantity, line.Product.Price, line.Product.InstallMinutes));

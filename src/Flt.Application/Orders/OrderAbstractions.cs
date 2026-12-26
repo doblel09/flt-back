@@ -153,13 +153,13 @@ public interface IOrderManagementService
 public interface IRepairService
 {
     /// <summary>Crea la orden Pendiente con su cliente, su solicitud, sus fotos y su cita (si hay). Todo o nada.</summary>
-    Task<OrderCreatedDto> CreateAsync(CreateRepairRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken);
+    Task<OrderCreatedDto> CreateAsync(CreateRepairRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken, Guid? draftId = null);
 }
 
 public interface IEquipmentOrderService
 {
     /// <summary>EQU-02 a EQU-05: crea la orden de equipos con su cliente, sus líneas, su cita y la existencia ya reservada. Todo o nada.</summary>
-    Task<OrderCreatedDto> CreateAsync(CreateEquipmentOrderRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken);
+    Task<OrderCreatedDto> CreateAsync(CreateEquipmentOrderRequest request, Flt.Domain.Orders.OrderChannel channel, CancellationToken cancellationToken, Guid? draftId = null);
 }
 
 public interface ITrackingService

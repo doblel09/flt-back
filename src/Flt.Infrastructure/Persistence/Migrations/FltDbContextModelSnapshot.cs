@@ -323,6 +323,74 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.ToTable("ApiKeys", "public");
                 });
 
+            modelBuilder.Entity("Flt.Domain.Drafts.OrderDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ConversationId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("RequestedDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("ApiKeyId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.HasIndex("ApiKeyId", "ConversationId", "Status");
+
+                    b.ToTable("OrderDrafts", "public");
+                });
+
             modelBuilder.Entity("Flt.Domain.Files.StoredFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -364,6 +432,13 @@ namespace Flt.Infrastructure.Persistence.Migrations
 
                     b.Property<long>("Size")
                         .HasColumnType("bigint");
+
+                    b.Property<string>("UploadConversationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("UploadedByApiKeyId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
@@ -649,6 +724,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasPrecision(8, 1)
                         .HasColumnType("numeric(8,1)");
 
+                    b.Property<Guid?>("DraftId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal?>("InitialPaymentAmount")
                         .IsConcurrencyToken()
                         .HasPrecision(12, 2)
@@ -716,6 +794,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.HasIndex("ClosedAtUtc");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("DraftId")
+                        .IsUnique();
 
                     b.HasIndex("Number")
                         .IsUnique();

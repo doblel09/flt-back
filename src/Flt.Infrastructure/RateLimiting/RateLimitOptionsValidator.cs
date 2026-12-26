@@ -18,6 +18,8 @@ public sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOption
         Check(failures, nameof(options.Orders), options.Orders);
         Check(failures, nameof(options.Chatbot), options.Chatbot);
         Check(failures, nameof(options.ChatbotKey), options.ChatbotKey);
+        Check(failures, nameof(options.ChatbotDrafts), options.ChatbotDrafts);
+        Check(failures, nameof(options.DraftLinks), options.DraftLinks);
 
         foreach (var proxy in options.TrustedProxies ?? [])
             if (VisitorAddress.ParseNetwork(proxy) is null)

@@ -58,7 +58,7 @@ public sealed record FileViewer(bool IsPanelUser);
 
 public interface IFileService
 {
-    Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken);
+    Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken, ChatbotUploadOrigin? origin = null);
 
     /// <summary>La URL temporal del archivo, si el que pide puede verlo (ARC-02, ARC-03).</summary>
     Task<string> GetReadUrlAsync(Guid id, FileViewer viewer, CancellationToken cancellationToken);

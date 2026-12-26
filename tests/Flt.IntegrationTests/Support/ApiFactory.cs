@@ -36,6 +36,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Storage:OrphanCleanupEnabled", "false");
         builder.UseSetting("Privacy:ErasureEnabled", "false");
         builder.UseSetting("Store:ReleaseEnabled", "false");
+        builder.UseSetting("Drafts:CleanupEnabled", "false");
     }
 
     private readonly SqliteConnection _connection;
@@ -62,6 +63,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Storage:OrphanCleanupEnabled"] = "false",
         ["Privacy:ErasureEnabled"] = "false",
         ["Store:ReleaseEnabled"] = "false",
+        ["Drafts:CleanupEnabled"] = "false",
         // TAR-09: sin cookie ni IP, las pruebas son "un solo visitante"; los límites reales se prueban fijando su propio valor.
         ["Travel:Limits:PerSession"] = "1000",
         ["Travel:Limits:PerIp"] = "1000",

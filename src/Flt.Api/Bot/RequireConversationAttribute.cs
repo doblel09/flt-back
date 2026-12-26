@@ -12,13 +12,14 @@ namespace Flt.Api.Bot;
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class)]
 public sealed class RequireConversationAttribute : ActionFilterAttribute
 {
+    public const string Message = "Falta el identificador de la conversación (X-Conversation-Id) o no es válido: usa de 1 a 100 letras, números, guion o guion bajo.";
+
     public override void OnActionExecuting(ActionExecutingContext context)
     {
         if (context.HttpContext.User.FindFirst(ChatbotKeyDefaults.ConversationClaim) is not null)
             return;
 
-        context.Result = new ObjectResult(new ErrorDto(ErrorCodes.ConversationRequired,
-            "Falta el identificador de la conversación (X-Conversation-Id) o no es válido: usa de 1 a 100 letras, números, guion o guion bajo."))
+        context.Result = new ObjectResult(new ErrorDto(ErrorCodes.ConversationRequired, Message))
         {
             StatusCode = (int)HttpStatusCode.BadRequest,
         };

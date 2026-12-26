@@ -19,7 +19,7 @@ public sealed class RepairService(
     IOrderStore orders, ISettingsStore settings, IFileStore files, IVisitQuoteService quotes, IAgendaService agenda, IEmailQueue emails,
     IUserDirectory users, IClock clock, ILogger<RepairService> logger) : IRepairService
 {
-    public async Task<OrderCreatedDto> CreateAsync(CreateRepairRequest request, OrderChannel channel, CancellationToken cancellationToken)
+    public async Task<OrderCreatedDto> CreateAsync(CreateRepairRequest request, OrderChannel channel, CancellationToken cancellationToken, Guid? draftId = null)
     {
         var symptoms = ParseSymptoms(request.Symptoms, out var symptomsOk);
         var property = Enum.TryParse<PropertyType>(request.PropertyType, true, out var parsedProperty) && Enum.IsDefined(parsedProperty) ? parsedProperty : (PropertyType?)null;
@@ -72,6 +72,7 @@ public sealed class RepairService(
             reference.Length == 0 ? null : reference, request.Latitude!.Value, request.Longitude!.Value,
             covered ? quote.DistanceKm : null, covered ? quote.BaseFee : null, covered ? quote.DistanceFee : null, covered ? quote.Total : null,
             payment!.Value, RepairRequestRules.TermsVersion, NewTrackingCode(), now);
+        if (draftId is { } fromDraft) order.AttachToDraft(fromDraft); // 028.5: el borrador del que nace; único por borrador
         orders.AddOrder(order);
 
         var model = RepairRequestRules.Clean(request.Model);

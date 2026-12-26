@@ -12,6 +12,9 @@ internal static class OrderEmailFacts
 {
     public static string Money(decimal amount) => "RD$" + amount.ToString("N0", CultureInfo.InvariantCulture);
 
+    /// <summary>028.5 (BOR-09): el canal que ve el cliente en su correo.</summary>
+    public static string ChannelOf(Order order) => order.Channel == OrderChannel.Chatbot ? "Chatbot" : "Web";
+
     /// <summary>El punto («Nombre, dirección») y la hora de recogida («Jueves 12, 10:00 a. m.») de una orden de tienda.</summary>
     public static async Task<(string Point, string PickupAt)> PickupAsync(Order order, IPickupStore pickupStore, CancellationToken cancellationToken)
     {
@@ -56,6 +59,7 @@ public sealed class OrderReceivedModelProvider(IOrderStore orders, IPickupStore 
                 Address = "",
                 Total = order.Total is { } storeTotal ? OrderEmailFacts.Money(storeTotal) : null,
                 IsStore = true,
+                Channel = OrderEmailFacts.ChannelOf(order),
                 PickupPoint = point,
                 PickupAt = pickupAt,
                 Payment = order.PaymentMethod == PaymentMethod.Transfer ? "Transferencia" : "Efectivo al recoger",
@@ -72,6 +76,7 @@ public sealed class OrderReceivedModelProvider(IOrderStore orders, IPickupStore 
             Address = $"{order.Address}, {order.City}",
             Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
             IsEquipment = order.IsEquipment,
+            Channel = OrderEmailFacts.ChannelOf(order),
             OrderLink = $"{web.Root}/mi-orden/{order.TrackingCode}",
         };
     }

@@ -127,6 +127,12 @@ public sealed class Order
     /// <summary>TIE-07: la hora elegida para recoger (UTC). Desde aquí corren las 48 horas; cambiarla reinicia el plazo.</summary>
     public DateTime? PickupAtUtc { get; private set; }
 
+    /// <summary>028.5: el borrador del chatbot del que nació la orden. Vacío en las demás. Único: un borrador da una sola orden. Sin llave: el borrador se borra 5 días después de vencer.</summary>
+    public Guid? DraftId { get; private set; }
+
+    /// <summary>028.5: la orden nace de ese borrador (solo antes de guardarla).</summary>
+    public void AttachToDraft(Guid draftId) => DraftId = draftId;
+
     public bool IsEquipment => Type == OrderType.Equipment;
 
     public bool IsStore => Type == OrderType.Store;

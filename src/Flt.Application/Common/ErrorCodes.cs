@@ -71,4 +71,12 @@ public static class ErrorCodes
     public const string ApiKeyLimitReached = "CLAVES_ACTIVAS_MAXIMAS";
     public const string ApiKeyNotFound = "CLAVE_NO_ENCONTRADA";
     public const string ConversationRequired = "CONVERSACION_REQUERIDA";
+    public const string DraftFieldNotAllowed = "BORRADOR_CAMPO_NO_PERMITIDO";
+    public const string DraftPersonalData = "BORRADOR_DATOS_PERSONALES";
+    public const string DraftInvalidDay = "BORRADOR_DIA_INVALIDO";
+    public const string DraftInvalidPhotos = "BORRADOR_FOTOS_INVALIDAS";
+    public const string DraftLimitReached = "BORRADORES_ABIERTOS_MAXIMOS";
+    public const string DraftKeyReused = "BORRADOR_CODIGO_REPETIDO";
+    public const string DraftLinkInvalid = "ENLACE_NO_VALIDO";
+    public const string DraftNotFound = "BORRADOR_NO_ENCONTRADO";
 }

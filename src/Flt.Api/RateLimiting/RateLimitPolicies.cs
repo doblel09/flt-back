@@ -16,4 +16,10 @@ public static class RateLimitPolicies
 
     /// <summary>Todo lo de una clave del chatbot, sumadas sus conversaciones (global).</summary>
     public const string ChatbotKey = "ChatbotKey";
+
+    /// <summary>028.5: crear borradores desde el chatbot, por clave y conversación.</summary>
+    public const string ChatbotDrafts = "ChatbotDrafts";
+
+    /// <summary>028.5: abrir el enlace de un borrador, por visitante.</summary>
+    public const string DraftLinks = "DraftLinks";
 }

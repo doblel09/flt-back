@@ -144,7 +144,21 @@ public sealed class StoredFile
     /// <summary>El orden entre las fotos de un mismo dueño (la de un producto: 0 es la principal).</summary>
     public int Position { get; private set; }
 
+    /// <summary>028.5: la clave del chatbot y la conversación que subieron la foto. Vacíos en lo que sube la web o el panel.</summary>
+    public Guid? UploadedByApiKeyId { get; private set; }
+    public string? UploadConversationId { get; private set; }
+
     public bool IsLinked => OwnerId.HasValue;
+
+    /// <summary>028.5: la foto la subió esa clave del chatbot en esa conversación. Solo así entra a un borrador suyo.</summary>
+    public bool IsUploadedBy(Guid apiKeyId, string conversationId)
+        => UploadedByApiKeyId == apiKeyId && UploadConversationId == conversationId;
+
+    public void MarkUploadedByChatbot(Guid apiKeyId, string conversationId)
+    {
+        UploadedByApiKeyId = apiKeyId;
+        UploadConversationId = conversationId;
+    }
 
     public bool IsPrivate => Purpose != FilePurpose.ProductPhoto;
 

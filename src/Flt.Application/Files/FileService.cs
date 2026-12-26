@@ -9,7 +9,7 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
 {
     private const int HeadBytes = 16;
 
-    public async Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken)
+    public async Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken, ChatbotUploadOrigin? origin = null)
     {
         var isProof = purpose == FilePurpose.PaymentProof;
         var original = await ReadLimitedAsync(content, isProof, cancellationToken);
@@ -60,6 +60,8 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
                     ? "No pudimos guardar el comprobante en este momento. Inténtalo de nuevo."
                     : "No pudimos guardar la foto en este momento. Inténtalo de nuevo; lo demás que escribiste no se pierde.");
         }
+
+        if (origin is not null) file.MarkUploadedByChatbot(origin.ApiKeyId, origin.ConversationId);
 
         // Primero el objeto, después la fila: si la fila falla queda un objeto sin dueño que nadie pide y la próxima limpieza ignora.
         store.Add(file);

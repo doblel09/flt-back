@@ -33,6 +33,7 @@ internal static class EmailText
             model.IsStore ? $"Para recoger: {model.PickupAt}" : "",
             model.IsStore ? $"Punto: {model.PickupPoint}" : "",
             model.IsStore ? $"Pago: {model.Payment}" : $"Dirección: {model.Address}",
+            model.Channel is null ? "" : $"Canal: {model.Channel}",
             model.Total is null ? "" : $"{(model.IsEquipment || model.IsStore ? "Total de tu compra" : "Pagas después de recibir la visita")}: {model.Total}",
             model.Total is null || model.IsEquipment || model.IsStore ? "" : EmailContent.VisitFeeDiscountNote,
         }.Where(l => l.Length > 0)),

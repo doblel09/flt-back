@@ -69,6 +69,9 @@ public sealed record OrderReceivedModel : IEmailModel
     /// <summary>025: «Efectivo al recoger» o «Transferencia».</summary>
     public string? Payment { get; init; }
 
+    /// <summary>028.5 (BOR-09): «Chatbot» si la orden nació de un borrador del chatbot, «Web» si la hizo el cliente en la página. Vacío no muestra la fila.</summary>
+    public string? Channel { get; init; }
+
     /// <summary>El enlace para ver la orden (013), armado con el código de seguimiento.</summary>
     public required string OrderLink { get; init; }
 

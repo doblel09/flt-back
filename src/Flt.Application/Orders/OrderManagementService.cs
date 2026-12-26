@@ -40,7 +40,8 @@ public sealed class OrderManagementService(
             r.Order.Id, RepairRequestRules.FormatNumber(r.Order.Number), r.Customer.Name, r.Order.Type.ToString(), r.Order.Status.ToString(), r.Order.Total,
             r.Appointment is null ? null : DateTime.SpecifyKind(r.Appointment.StartUtc, DateTimeKind.Utc).ToString("O"), r.Appointment?.Status.ToString(),
             r.Order.PickupAtUtc is { } pickupAt ? DateTime.SpecifyKind(pickupAt, DateTimeKind.Utc).ToString("O") : null,
-            r.Order.PickupPointId is { } pointId && points.TryGetValue(pointId, out var pointName) ? pointName : null)).ToList();
+            r.Order.PickupPointId is { } pointId && points.TryGetValue(pointId, out var pointName) ? pointName : null,
+            r.Order.Channel.ToString())).ToList();
     }
 
     public async Task<OrderDetailDto> GetAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
@@ -433,7 +434,7 @@ public sealed class OrderManagementService(
             order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total, order.PaymentMethod.ToString(),
             appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc),
             order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null,
-            order.Type.ToString(), lines, summary, pickupInfo, proof);
+            order.Type.ToString(), lines, summary, pickupInfo, proof, order.Channel.ToString());
     }
 
     /// <summary>026: el comprobante más reciente, sin la URL del archivo (esa se pide aparte y vence).</summary>
