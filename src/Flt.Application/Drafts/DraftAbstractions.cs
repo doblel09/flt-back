@@ -44,6 +44,11 @@ public interface IOrderDraftStore
     /// <summary>Los que caducaron en esa fecha o antes (cualquiera sea su estado).</summary>
     Task<IReadOnlyList<OrderDraft>> ListExpiredBeforeForUpdateAsync(DateTime expiredAtOrBeforeUtc, CancellationToken cancellationToken);
 
+    /// <summary>028.6: el aviso de «orden completada» nace en el mismo guardado que marca el borrador.</summary>
+    void AddNotice(Flt.Domain.Notices.OrderNotice notice);
+
+    Task<bool> HasNoticeAsync(Guid orderId, CancellationToken cancellationToken);
+
     /// <summary>La orden que nació de ese borrador, sin seguimiento de cambios.</summary>
     Task<Order?> FindOrderByDraftAsync(Guid draftId, CancellationToken cancellationToken);
 

@@ -14,6 +14,7 @@ using Flt.Domain;
 using Flt.Domain.Availability;
 using Flt.Domain.Drafts;
 using Flt.Domain.Files;
+using Flt.Domain.Notices;
 using Flt.Domain.Orders;
 using Microsoft.Extensions.Logging;
 
@@ -277,6 +278,7 @@ public sealed class OrderDraftService(
             if (draft.Status == DraftStatus.Open)
             {
                 draft.Complete(already.Id, clock.UtcNow.UtcDateTime);
+                await AddNoticeAsync(draft, already, cancellationToken); // 028.6: si la caída fue antes del aviso, nace ahora; uno completado de antes no recibe uno
                 await drafts.SaveAsync(cancellationToken);
             }
 
@@ -326,8 +328,24 @@ public sealed class OrderDraftService(
 
         // La orden ya existe y guarda su borrador (único): si esto falla, el reenvío la encuentra y termina de marcarlo.
         draft.Complete(completed.OrderId, clock.UtcNow.UtcDateTime);
+        if (await drafts.FindOrderByDraftAsync(draft.Id, cancellationToken) is { } createdOrder) await AddNoticeAsync(draft, createdOrder, cancellationToken);
         await drafts.SaveAsync(cancellationToken);
         return completed;
+    }
+
+    /// <summary>
+    /// 028.6, AVI-01: el aviso de «orden completada» se guarda en el mismo guardado que marca el borrador (y bajo el mismo candado): una orden, un aviso. Sin datos personales (AVI-03).
+    /// El envío lo hace después la tarea de fondo; aquí no se llama a nadie.
+    /// </summary>
+    private async Task AddNoticeAsync(OrderDraft draft, Order order, CancellationToken cancellationToken)
+    {
+        if (await drafts.HasNoticeAsync(order.Id, cancellationToken)) return;
+
+        // La hora de la cita (visita o instalación) o, en electrónicos, la de recogida. Sin cita (distancia sin medir), vacía.
+        var appointmentStart = order.IsStore ? order.PickupAtUtc : (await orders.FindAppointmentAsync(order.Id, cancellationToken))?.StartUtc;
+        var noticeId = Guid.NewGuid();
+        var payload = NoticePayload.Build(noticeId, draft.Id, RepairRequestRules.FormatNumber(order.Number), order.TrackingCode, draft.Type.ToString(), appointmentStart, order.Total, order.CreatedAtUtc);
+        drafts.AddNotice(OrderNotice.Create(noticeId, order.Id, draft.Id, payload, clock.UtcNow.UtcDateTime));
     }
 
     private static DraftCompletedDto ToCompleted(Order order)

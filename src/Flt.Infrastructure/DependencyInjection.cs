@@ -125,6 +125,19 @@ public static class DependencyInjection
         services.AddScoped<Flt.Application.Drafts.IOrderDraftStore, Flt.Infrastructure.Drafts.OrderDraftStore>();
         services.AddSingleton(configuration.GetSection(Flt.Application.Drafts.DraftOptions.SectionName).Get<Flt.Application.Drafts.DraftOptions>() ?? new Flt.Application.Drafts.DraftOptions());
 
+        // Aviso de orden completada a n8n (028.6). La dirección y el secreto salen del entorno; sin dirección no se envía nada.
+        services.AddSingleton<IValidateOptions<Flt.Application.Notices.NoticeOptions>, Flt.Infrastructure.Notices.NoticeOptionsValidator>();
+        services.AddOptions<Flt.Application.Notices.NoticeOptions>()
+            .Bind(configuration.GetSection(Flt.Application.Notices.NoticeOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<Flt.Application.Notices.NoticeOptions>>().Value);
+        services.AddScoped<Flt.Application.Notices.IOrderNoticeStore, Flt.Infrastructure.Notices.OrderNoticeStore>();
+        services.AddSingleton<Flt.Application.Notices.IWebhookSender>(sp =>
+        {
+            var notices = sp.GetRequiredService<Flt.Application.Notices.NoticeOptions>();
+            return new Flt.Infrastructure.Notices.HttpWebhookSender(Flt.Infrastructure.Notices.HttpWebhookSender.CreateClient(notices), notices);
+        });
+
         // Archivos (011).
         services.AddFltFiles(configuration);
 

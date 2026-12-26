@@ -22,6 +22,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
     public DbSet<Flt.Domain.Chatbot.ApiKey> ApiKeys => Set<Flt.Domain.Chatbot.ApiKey>();
     public DbSet<Flt.Domain.Drafts.OrderDraft> OrderDrafts => Set<Flt.Domain.Drafts.OrderDraft>();
+    public DbSet<Flt.Domain.Notices.OrderNotice> OrderNotices => Set<Flt.Domain.Notices.OrderNotice>();
     public DbSet<ServiceRates> ServiceRates => Set<ServiceRates>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
     public DbSet<Brand> Brands => Set<Brand>();
@@ -120,6 +121,19 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.HasIndex(x => new { x.ApiKeyId, x.ConversationId, x.Status });
             // La tarea de fondo busca los vencidos y los que ya toca borrar.
             e.HasIndex(x => x.ExpiresAtUtc);
+        });
+
+        modelBuilder.Entity<Flt.Domain.Notices.OrderNotice>(e =>
+        {
+            e.ToTable("OrderNotices");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
+            e.Property(x => x.LastError).HasMaxLength(Flt.Domain.Notices.OrderNotice.MaxErrorLength);
+            e.Property(x => x.PayloadJson).IsRequired();
+            // Un aviso por orden (AVI-01). Sin llaves foráneas: la orden y el borrador siguen su propia vida (el borrador se borra a los 5 días).
+            e.HasIndex(x => x.OrderId).IsUnique();
+            // La tarea de fondo busca los pendientes que ya toca enviar.
+            e.HasIndex(x => new { x.Status, x.NextAttemptAtUtc });
         });
 
         modelBuilder.Entity<ServiceRates>(e =>

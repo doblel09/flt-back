@@ -46,6 +46,10 @@ if (builder.Configuration.GetValue("Store:ReleaseEnabled", true))
 if (builder.Configuration.GetValue("Drafts:CleanupEnabled", true))
     builder.Services.AddHostedService<Flt.Api.Drafts.OrderDraftCleanupService>();
 
+// El aviso de orden completada a n8n (028.6): se envía firmado, con reintentos, aparte de la orden. Las pruebas lo apagan con Notices:SenderEnabled.
+if (builder.Configuration.GetValue("Notices:SenderEnabled", true))
+    builder.Services.AddHostedService<Flt.Api.Notices.OrderNoticeSenderService>();
+
 var app = builder.Build();
 
 // BAS-02: la base se crea sola. Se activa con Database:MigrateOnStartup (contenedores); las pruebas lo apagan.

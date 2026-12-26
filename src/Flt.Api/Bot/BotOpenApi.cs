@@ -167,6 +167,7 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
             ["tags"] = new JsonArray(new JsonObject { ["name"] = "Chatbot", ["description"] = "Lectura del catálogo y borradores de orden." }),
             ["security"] = new JsonArray(new JsonObject { ["ChatbotKey"] = new JsonArray() }),
             ["paths"] = paths,
+            ["webhooks"] = BuildWebhooks(),
             ["components"] = new JsonObject
             {
                 ["securitySchemes"] = new JsonObject
@@ -185,6 +186,77 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
             },
         };
     }
+
+    /// <summary>
+    /// AVI-09 (028.6): el aviso que la API manda a n8n cuando el cliente completa su borrador. Va en <c>webhooks</c> de OpenAPI 3.1: no es una ruta de esta API (no hay
+    /// nada que llamar) sino lo que n8n debe recibir. Los campos son los de <see cref="Flt.Domain.Notices.NoticePayload"/>; una prueba comprueba que no se desalinean.
+    /// </summary>
+    private static JsonObject BuildWebhooks() => new()
+    {
+        ["orderCompleted"] = new JsonObject
+        {
+            ["post"] = new JsonObject
+            {
+                ["tags"] = new JsonArray("Chatbot"),
+                ["operationId"] = "orderCompletedWebhook",
+                ["summary"] = "Aviso de orden completada (la API llama a n8n)",
+                ["description"] = "Lo manda la API, no el chatbot: cuando el cliente completa el enlace de un borrador y nace su orden, la API hace un POST firmado a la dirección del webhook de n8n "
+                                  + "(variable `Notices__WebhookUrl` de la API; el secreto compartido es `Notices__SigningSecret`). El aviso NO lleva nombre, teléfono, correo ni dirección: "
+                                  + "n8n escribe al contacto de la conversación que guardó cuando creó el borrador, y `draftId` es el id que devolvió `POST /v1/bot/drafts/…`. \n\n"
+                                  + "**Firma.** `X-Flt-Signature` = `sha256=` + HMAC-SHA256 en hexadecimal (minúsculas) del texto `{timestamp}.{cuerpo}` (la hora de `X-Flt-Timestamp`, un punto y el cuerpo exacto recibido, sin reformatear), con el secreto compartido. "
+                                  + "n8n debe rechazar lo que no coincida o tenga una hora de más de 5 minutos de diferencia. \n\n"
+                                  + "**Respuesta y reintentos.** Responde cualquier 2xx apenas lo recibas. Si la API no recibe un 2xx (otro estado, error de conexión o más de 10 segundos), reintenta con espera creciente "
+                                  + "(1, 2, 4, 8… minutos, hasta 60 entre intentos) durante 6 horas desde que nació el aviso; después lo deja como fallido y lo registra. Cada reintento manda el mismo cuerpo y el mismo `noticeId` "
+                                  + "(también en `X-Flt-Notice-Id`) con una hora y una firma nuevas: guarda los `noticeId` ya atendidos para no escribirle dos veces al cliente. "
+                                  + "No sigue redirecciones: la dirección configurada debe responder directamente.",
+                ["security"] = new JsonArray(),
+                ["parameters"] = new JsonArray(
+                    HeaderParameter(Flt.Domain.Notices.NoticeSignature.TimestampHeader, new JsonObject { ["type"] = "integer", ["format"] = "int64" }, "La hora del envío en segundos UNIX (UTC). Es parte de lo que se firma.", "1773154800"),
+                    HeaderParameter(Flt.Domain.Notices.NoticeSignature.SignatureHeader, new JsonObject { ["type"] = "string", ["pattern"] = "^sha256=[0-9a-f]{64}$" }, "`sha256=` + HMAC-SHA256 hexadecimal de `{timestamp}.{cuerpo}` con el secreto `Notices__SigningSecret`.", "sha256=9f2c…e41b"),
+                    HeaderParameter(Flt.Domain.Notices.NoticeSignature.NoticeIdHeader, new JsonObject { ["type"] = "string", ["format"] = "uuid" }, "El mismo `noticeId` del cuerpo: fijo en todos los reintentos de ese aviso.", Id1)),
+                ["requestBody"] = new JsonObject
+                {
+                    ["required"] = true,
+                    ["content"] = new JsonObject
+                    {
+                        ["application/json"] = new JsonObject
+                        {
+                            ["schema"] = JsonNode.Parse("""
+                                { "type": "object", "additionalProperties": false,
+                                  "required": ["noticeId", "event", "draftId", "orderNumber", "trackingCode", "type", "channel", "appointment", "total", "createdAt"],
+                                  "properties": {
+                                    "noticeId": { "type": "string", "format": "uuid", "description": "El id del aviso. Fijo en los reintentos: úsalo para no atender dos veces." },
+                                    "event": { "type": "string", "enum": ["order.completed"], "description": "Hoy solo existe este evento." },
+                                    "draftId": { "type": "string", "format": "uuid", "description": "El id del borrador que devolvió POST /v1/bot/drafts/…: con él n8n encuentra el contacto del chat." },
+                                    "orderNumber": { "type": "string", "description": "El número visible de la orden, con ceros: «0007»." },
+                                    "trackingCode": { "type": "string", "description": "El código del enlace de seguimiento de la orden." },
+                                    "type": { "type": "string", "enum": ["Repair", "Installation", "Electronics"], "description": "Reparación, compra con instalación o electrónicos." },
+                                    "channel": { "type": "string", "enum": ["Chatbot"] },
+                                    "appointment": { "type": ["object", "null"], "additionalProperties": false, "required": ["date", "time"],
+                                                     "description": "La cita (visita, instalación o recogida) en hora de Santo Domingo; null si la orden no tiene cita.",
+                                                     "properties": { "date": { "type": "string", "format": "date", "description": "«2026-03-11»." }, "time": { "type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$", "description": "«08:30»." } } },
+                                    "total": { "type": ["number", "null"], "description": "El total en pesos dominicanos; null si todavía no se puede calcular." },
+                                    "createdAt": { "type": "string", "format": "date-time", "description": "Cuándo nació la orden, en UTC." }
+                                  } }
+                                """),
+                            ["example"] = JsonNode.Parse($$"""
+                                { "noticeId": "{{Id1}}", "event": "order.completed", "draftId": "{{Id2}}", "orderNumber": "0007", "trackingCode": "p4R7xKq2nW9sYt1B",
+                                  "type": "Installation", "channel": "Chatbot", "appointment": { "date": "2026-03-11", "time": "08:30" }, "total": 7550.5, "createdAt": "2026-03-10T15:00:00Z" }
+                                """),
+                        },
+                    },
+                },
+                ["responses"] = new JsonObject
+                {
+                    ["200"] = new JsonObject { ["description"] = "Recibido. Cualquier respuesta 2xx se cuenta como entregada y no se reintenta." },
+                    ["default"] = new JsonObject { ["description"] = "Cualquier otro estado (o no responder en 10 segundos) se reintenta con el mismo `noticeId`, durante 6 horas." },
+                },
+            },
+        },
+    };
+
+    private static JsonObject HeaderParameter(string name, JsonObject schema, string description, string example)
+        => new() { ["name"] = name, ["in"] = "header", ["required"] = true, ["schema"] = schema, ["description"] = description, ["example"] = example };
 
     private JsonObject BuildOperation(ApiDescription description, BotOperationDoc docs)
     {

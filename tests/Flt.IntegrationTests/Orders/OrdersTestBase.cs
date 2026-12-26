@@ -26,7 +26,7 @@ public abstract class OrdersTestBase : AgendaTestBase
     }
 
     /// <summary>Tarifas (base 1000, RD$50 por km) con punto de partida; el servicio de rutas mide 8.4 km y 35 minutos; hay un técnico activo.</summary>
-    protected static async Task<OrdersApi> CreateOrders(Action<Dictionary<string, string?>>? configure = null)
+    protected static async Task<OrdersApi> CreateOrders(Action<Dictionary<string, string?>>? configure = null, Action<IServiceCollection>? configureServices = null)
     {
         var travel = new FakeTravelTimeProvider { Seconds = 35 * 60 };
         var storage = new FakeFileStorage();
@@ -38,6 +38,7 @@ public abstract class OrdersTestBase : AgendaTestBase
             s.AddSingleton<IFileStorage>(storage);
             s.RemoveAll<IUserDirectory>();
             s.AddSingleton<IUserDirectory>(new FakeDirectory());
+            configureServices?.Invoke(s);
         });
         var api = new OrdersApi(factory, travel, storage);
         await SetRates(api.Client);

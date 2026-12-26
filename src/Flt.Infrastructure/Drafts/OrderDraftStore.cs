@@ -63,6 +63,10 @@ public sealed class OrderDraftStore(FltDbContext db) : IOrderDraftStore
 
     public void Remove(OrderDraft draft) => db.OrderDrafts.Remove(draft);
 
+    public void AddNotice(Flt.Domain.Notices.OrderNotice notice) => db.OrderNotices.Add(notice);
+
+    public Task<bool> HasNoticeAsync(Guid orderId, CancellationToken cancellationToken) => db.OrderNotices.AnyAsync(n => n.OrderId == orderId, cancellationToken);
+
     public Task<OrderDraft?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken)
         => db.OrderDrafts.AsNoTracking().FirstOrDefaultAsync(d => d.TokenHash == tokenHash, cancellationToken);
 

@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<Chatbot.IApiKeyService, Chatbot.ApiKeyService>();
         services.AddScoped<Chatbot.IBotLookupService, Chatbot.BotLookupService>();
         services.AddScoped<Drafts.IOrderDraftService, Drafts.OrderDraftService>();
+        services.AddScoped<Notices.IOrderNoticeService, Notices.OrderNoticeService>();
         services.AddScoped<Invoices.IInvoiceService, Invoices.InvoiceService>();
         services.AddScoped<Invoices.IWarrantyService, Invoices.WarrantyService>();
         services.AddScoped<Invoices.IInvoiceDocumentBuilder, Invoices.InvoiceDocumentBuilder>();

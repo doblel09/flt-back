@@ -20,14 +20,14 @@ public abstract class DraftTestBase : StoreTestBase
     protected const string Conversation = "conversacion-7f3a9c";
 
     /// <summary>La API con los límites de órdenes muy altos: estas pruebas ordenan y abren enlaces muchas veces.</summary>
-    protected static Task<OrdersApi> CreateDrafts(Action<Dictionary<string, string?>>? configure = null)
+    protected static Task<OrdersApi> CreateDrafts(Action<Dictionary<string, string?>>? configure = null, Action<IServiceCollection>? configureServices = null)
         => CreateOrders(s =>
         {
             s["RateLimits:Orders:PermitLimit"] = "1000";
             s["RateLimits:DraftLinks:PermitLimit"] = "1000";
             s["RateLimits:ChatbotDrafts:PermitLimit"] = "1000";
             configure?.Invoke(s);
-        });
+        }, configureServices);
 
     /// <summary>Una clave del chatbot creada como administrador; devuelve su secreto.</summary>
     protected static async Task<string> NewKey(OrdersApi api, string name = "n8n")

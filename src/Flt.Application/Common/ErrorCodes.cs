@@ -80,4 +80,5 @@ public static class ErrorCodes
     public const string DraftKeyReused = "BORRADOR_CODIGO_REPETIDO";
     public const string DraftLinkInvalid = "ENLACE_NO_VALIDO";
     public const string DraftNotFound = "BORRADOR_NO_ENCONTRADO";
+    public const string NoticeNotFound = "AVISO_NO_ENCONTRADO";
 }

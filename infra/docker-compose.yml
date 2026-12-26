@@ -87,6 +87,9 @@ services:
       Emails__Smtp__User: ${EMAIL_SMTP_USER:-}
       Emails__Smtp__Password: ${EMAIL_SMTP_PASSWORD:-}
       Emails__Smtp__From: ${EMAIL_FROM:-no-responder@flt.example}
+      # Aviso de orden completada a n8n (028.6). Vacíos: no se envía nada. Con dirección, el secreto es obligatorio y la dirección debe ser https.
+      Notices__WebhookUrl: ${NOTICES_WEBHOOK_URL:-}
+      Notices__SigningSecret: ${NOTICES_SIGNING_SECRET:-}
     ports: ["5080:8080"]
 
 volumes:

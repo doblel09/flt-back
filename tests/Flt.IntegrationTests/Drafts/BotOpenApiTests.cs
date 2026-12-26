@@ -11,7 +11,7 @@ namespace Flt.IntegrationTests.Drafts;
 /// BOR-10: <c>GET /openapi/bot.json</c> describe solo las rutas <c>/v1/bot/…</c> del chatbot. Las rutas, los parámetros y los tipos salen de los controladores reales;
 /// estas pruebas comprueban que el documento no se desalinea de ellos ni de los errores que la API devuelve de verdad.
 /// </summary>
-public class BotOpenApiTests : DraftTestBase
+public class BotOpenApiTests : Notices.NoticeTestBase
 {
     private static readonly string[] ExpectedRoutes =
     [
@@ -205,6 +205,75 @@ public class BotOpenApiTests : DraftTestBase
             foreach (var forbidden in new[] { "name", "phone", "email", "address", "price", "total", "status", "extra", "appointment" })
                 Assert.DoesNotContain(forbidden, requestProperties);
         }
+    }
+
+    // --- AVI-09: el webhook saliente (028.6) --------------------------------------------------------------
+
+    private static JsonElement OrderCompletedWebhook(JsonElement document) => document.GetProperty("webhooks").GetProperty("orderCompleted").GetProperty("post");
+
+    [Fact]
+    public async Task AVI_09_the_document_describes_the_outgoing_webhook_in_the_webhooks_section_and_not_as_a_route()
+    {
+        using var api = await CreateDrafts();
+
+        var document = await Document(api);
+
+        var webhook = OrderCompletedWebhook(document);
+        Assert.Equal("3.1.0", document.GetProperty("openapi").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(webhook.GetProperty("summary").GetString()));
+        Assert.Equal(["orderCompleted"], document.GetProperty("webhooks").EnumerateObject().Select(w => w.Name).ToArray());
+        Assert.Empty(webhook.GetProperty("security").EnumerateArray()); // lo manda la API a n8n: no lleva la clave del chatbot
+        Assert.DoesNotContain(Operations(document), o => o.Path.Contains("webhook", StringComparison.OrdinalIgnoreCase) || o.Path.Contains("notice", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task AVI_09_the_webhook_body_has_exactly_the_fields_the_server_really_sends_and_none_of_them_personal()
+    {
+        using var api = await CreateDrafts();
+        var document = await Document(api);
+        var body = OrderCompletedWebhook(document).GetProperty("requestBody").GetProperty("content").GetProperty("application/json");
+        var real = JsonDocument.Parse(Flt.Domain.Notices.NoticePayload.Build(Guid.NewGuid(), Guid.NewGuid(), "0001", "abc", "Repair", DateTime.UtcNow, 1500m, DateTime.UtcNow)).RootElement;
+
+        var schemaFields = body.GetProperty("schema").GetProperty("properties").EnumerateObject().Select(p => p.Name).ToArray();
+        var exampleFields = body.GetProperty("example").EnumerateObject().Select(p => p.Name).ToArray();
+
+        Assert.Equal(real.EnumerateObject().Select(p => p.Name).Order().ToArray(), schemaFields.Order().ToArray());
+        Assert.Equal(real.EnumerateObject().Select(p => p.Name).ToArray(), exampleFields);
+        Assert.Equal(schemaFields.Order().ToArray(), body.GetProperty("schema").GetProperty("required").EnumerateArray().Select(r => r.GetString()!).Order().ToArray());
+        Assert.False(body.GetProperty("schema").GetProperty("additionalProperties").GetBoolean());
+        foreach (var forbidden in new[] { "name", "phone", "email", "address", "customer", "reference", "latitude", "longitude" })
+            Assert.DoesNotContain(forbidden, schemaFields);
+        Assert.Equal("order.completed", body.GetProperty("example").GetProperty("event").GetString());
+        Assert.Equal(["date", "time"], body.GetProperty("schema").GetProperty("properties").GetProperty("appointment").GetProperty("properties").EnumerateObject().Select(p => p.Name).ToArray());
+    }
+
+    [Fact]
+    public async Task AVI_09_the_webhook_documents_the_three_headers_the_signature_the_tolerance_the_retries_and_the_answers()
+    {
+        using var api = await CreateDrafts();
+        var document = await Document(api);
+        var webhook = OrderCompletedWebhook(document);
+
+        var headers = webhook.GetProperty("parameters").EnumerateArray().Where(p => p.GetProperty("in").GetString() == "header").ToDictionary(p => p.GetProperty("name").GetString()!, p => p);
+        Assert.Equal(["X-Flt-Notice-Id", "X-Flt-Signature", "X-Flt-Timestamp"], headers.Keys.Order().ToArray());
+        Assert.All(headers.Values, h => Assert.True(h.GetProperty("required").GetBoolean()));
+
+        var text = webhook.GetProperty("description").GetString()! + " " + string.Join(" ", headers.Values.Select(h => h.GetProperty("description").GetString()));
+        foreach (var expected in new[] { "HMAC-SHA256", "sha256=", "{timestamp}.{cuerpo}", "5 minutos", "noticeId", "reintent", "6 horas", "2xx", "Notices__SigningSecret" })
+            Assert.Contains(expected, text);
+        Assert.Contains("200", webhook.GetProperty("responses").EnumerateObject().Select(r => r.Name));
+        Assert.Contains("default", webhook.GetProperty("responses").EnumerateObject().Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task AVI_09_the_webhook_never_shows_a_real_address_or_a_secret()
+    {
+        using var api = await CreateNotices(configure: s => s["Notices:SigningSecret"] = Secret);
+
+        var text = (await Document(api)).GetProperty("webhooks").GetRawText();
+
+        foreach (var forbidden in new[] { WebhookUrl, "n8n.example.test", Secret, "flt_bot_", "/v1/panel" })
+            Assert.DoesNotContain(forbidden, text, StringComparison.OrdinalIgnoreCase);
     }
 
     private static HashSet<string> Properties(JsonElement schema)

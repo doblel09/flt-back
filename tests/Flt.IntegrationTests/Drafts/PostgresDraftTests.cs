@@ -40,7 +40,7 @@ public class PostgresDraftTests : IAsyncLifetime
 
     public async Task DisposeAsync() => await _postgres.DisposeAsync();
 
-    private WebApplicationFactory<Program> NewApi() => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+    private WebApplicationFactory<Program> NewApi(Action<IServiceCollection>? configureServices = null) => new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
     {
         b.UseEnvironment("Testing");
         b.UseSetting("ConnectionStrings:Flt", _postgres.GetConnectionString());
@@ -60,6 +60,8 @@ public class PostgresDraftTests : IAsyncLifetime
         b.UseSetting("RateLimits:Chatbot:PermitLimit", "100000");
         b.UseSetting("RateLimits:ChatbotKey:PermitLimit", "100000");
         b.UseSetting("RateLimits:ChatbotDrafts:PermitLimit", "100000");
+        b.UseSetting("Notices:WebhookUrl", "https://n8n.example.test/webhook/flt");
+        b.UseSetting("Notices:SigningSecret", "secreto-de-pruebas-0123456789-abcdef");
         b.ConfigureServices(s =>
         {
             s.RemoveAll<ITravelTimeProvider>();
@@ -68,6 +70,7 @@ public class PostgresDraftTests : IAsyncLifetime
             s.AddSingleton<IClock>(_clock);
             s.RemoveAll<Flt.Application.Files.IFileStorage>();
             s.AddSingleton<Flt.Application.Files.IFileStorage>(new FakeFileStorage());
+            configureServices?.Invoke(s);
         });
     });
 
@@ -258,5 +261,78 @@ public class PostgresDraftTests : IAsyncLifetime
 
         Assert.Equal(0, await Read(api, db => db.OrderDrafts.CountAsync()));
         Assert.Equal(1, await Read(api, db => db.Orders.CountAsync(o => o.DraftId != null)));
+    }
+
+    // --- 028.6: el aviso de orden completada contra PostgreSQL ----------------------------------------------
+
+    [Fact]
+    public async Task AVI_01_six_submits_of_the_same_draft_at_once_leave_one_order_and_one_notice()
+    {
+        using var api = NewApi();
+        var point = await SeedPoint(api);
+        var product = await SeedProduct(api, stock: 5);
+        var key = await NewKey(api);
+        var code = await CodeOf(await CreateElectronicsDraft(api, key, point, product, "k-1"));
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Complete(api, code)));
+
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.Equal((1, 1), await Read(api, async db => (await db.Orders.CountAsync(), await db.OrderNotices.CountAsync())));
+        var orderId = (await Body(responses[0])).GetProperty("orderId").GetGuid();
+        var notice = await Read(api, db => db.OrderNotices.AsNoTracking().SingleAsync());
+        Assert.Equal((orderId, Flt.Domain.Notices.NoticeStatus.Pending), (notice.OrderId, notice.Status));
+    }
+
+    [Fact]
+    public async Task AVI_01_the_database_itself_refuses_a_second_notice_for_the_same_order()
+    {
+        using var api = NewApi();
+        var orderId = Guid.NewGuid();
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FltDbContext>();
+        db.OrderNotices.Add(Flt.Domain.Notices.OrderNotice.Create(Guid.NewGuid(), orderId, Guid.NewGuid(), "{}", DateTime.UtcNow));
+        await db.SaveChangesAsync();
+        db.OrderNotices.Add(Flt.Domain.Notices.OrderNotice.Create(Guid.NewGuid(), orderId, Guid.NewGuid(), "{}", DateTime.UtcNow));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task AVI_05_the_due_notices_are_found_sent_and_retried_with_postgres_dates()
+    {
+        var sent = new List<Flt.Application.Notices.WebhookMessage>();
+        var fail = true;
+        var sender = new FakeSender(m => { sent.Add(m); return fail ? new Flt.Application.Notices.WebhookResult(false, "HTTP 500") : new Flt.Application.Notices.WebhookResult(true, null); });
+        using var api = NewApi(s =>
+        {
+            s.RemoveAll<Flt.Application.Notices.IWebhookSender>();
+            s.AddSingleton<Flt.Application.Notices.IWebhookSender>(sender);
+        });
+        var point = await SeedPoint(api);
+        var product = await SeedProduct(api, stock: 5);
+        var key = await NewKey(api);
+        var code = await CodeOf(await CreateElectronicsDraft(api, key, point, product, "k-1"));
+        Assert.Equal(HttpStatusCode.OK, (await Complete(api, code)).StatusCode);
+
+        async Task<int> Run()
+        {
+            using var scope = api.Services.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<Flt.Application.Notices.IOrderNoticeService>().SendDueAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(1, await Run());
+        Assert.Equal(0, await Run()); // espera 1 minuto
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        fail = false;
+        Assert.Equal(1, await Run());
+
+        var notice = await Read(api, db => db.OrderNotices.AsNoTracking().SingleAsync());
+        Assert.Equal((Flt.Domain.Notices.NoticeStatus.Sent, 2), (notice.Status, notice.Attempts));
+        Assert.Single(sent.Select(m => m.NoticeId).Distinct());
+    }
+
+    private sealed class FakeSender(Func<Flt.Application.Notices.WebhookMessage, Flt.Application.Notices.WebhookResult> respond) : Flt.Application.Notices.IWebhookSender
+    {
+        public Task<Flt.Application.Notices.WebhookResult> SendAsync(Flt.Application.Notices.WebhookMessage message, CancellationToken cancellationToken) => Task.FromResult(respond(message));
     }
 }
