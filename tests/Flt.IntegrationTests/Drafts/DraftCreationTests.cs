@@ -363,7 +363,8 @@ public class DraftCreationTests : DraftTestBase
         var key = await NewKey(api);
         var brand = await KocomId(api.Client);
         var photos = new List<Guid>();
-        for (var i = 0; i < 4; i++) photos.Add(await UploadBotPhoto(api, key));
+        for (var i = 0; i < 3; i++) photos.Add(await UploadBotPhoto(api, key)); // el cuarto archivo ya no se puede subir (tope de 3 sin reclamar)
+        photos.Add(Guid.NewGuid());
 
         var response = await PostDraft(api, "repair", RepairDraftBody(brand, change: b => b["fileIds"] = photos.ToArray()), key);
 

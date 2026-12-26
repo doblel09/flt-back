@@ -11,6 +11,22 @@ public sealed class FileService(IFileStore store, IFileStorage storage, IImageSa
 
     public async Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken, ChatbotUploadOrigin? origin = null)
     {
+        if (origin is null) return await UploadCoreAsync(purpose, content, fileName, null, cancellationToken);
+
+        // 028.5 (BOR-08): como mucho 3 fotos sin reclamar por clave y conversación; el turno cubre desde contar hasta guardar.
+        await using var scope = await store.BeginChatbotUploadAsync(origin.ApiKeyId, origin.ConversationId, cancellationToken);
+        var unclaimed = await store.CountUnclaimedChatbotPhotosAsync(origin.ApiKeyId, origin.ConversationId, clock.UtcNow.UtcDateTime - FileRules.OrphanLifetime, cancellationToken);
+        if (unclaimed >= FileRules.MaxUnclaimedChatbotPhotos)
+            throw new ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.UnclaimedPhotosLimitReached,
+                $"Ya hay {FileRules.MaxUnclaimedChatbotPhotos} fotos sin usar en esta conversación. Crea el borrador con ellas o espera a que venzan.");
+
+        var uploaded = await UploadCoreAsync(purpose, content, fileName, origin, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return uploaded;
+    }
+
+    private async Task<UploadedFileDto> UploadCoreAsync(FilePurpose purpose, Stream content, string? fileName, ChatbotUploadOrigin? origin, CancellationToken cancellationToken)
+    {
         var isProof = purpose == FilePurpose.PaymentProof;
         var original = await ReadLimitedAsync(content, isProof, cancellationToken);
 

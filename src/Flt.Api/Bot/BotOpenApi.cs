@@ -107,13 +107,15 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
         ["POST /v1/bot/files"] = new(
             "Subir una foto de un equipo a reparar",
             "Sube una foto (JPG, PNG o WebP reales, hasta 10 MB) como `multipart/form-data` en el campo `file`. Queda sin dueño hasta que un borrador de reparación de esta misma conversación "
-            + "la reclame con `fileIds` (hasta 3 por borrador); si nadie la reclama, se borra a las 24 horas.",
+            + "la reclame con `fileIds` (hasta 3 por borrador); si nadie la reclama, se borra a las 24 horas. "
+            + "Una conversación puede tener como máximo 3 fotos sin reclamar: con la cuarta responde 429 `FOTOS_SIN_RECLAMAR_MAXIMAS`; crea el borrador con ellas o espera a que venzan.",
             null,
             $$"""{ "id": "{{Id1}}", "fileName": "foto.png", "contentType": "image/png", "size": 20480, "purpose": "CustomerPhoto" }""",
             ConversationMissing,
             new BotErrorDoc(400, ErrorCodes.NoFile, "Elige una foto para subir."),
             new BotErrorDoc(400, ErrorCodes.InvalidFile, "Ese archivo no es una foto válida. Usa JPG, PNG o WebP."),
-            new BotErrorDoc(400, ErrorCodes.FileTooLarge, "La foto pesa más de 10 MB. Elige una más liviana.")),
+            new BotErrorDoc(400, ErrorCodes.FileTooLarge, "La foto pesa más de 10 MB. Elige una más liviana."),
+            new BotErrorDoc(429, ErrorCodes.UnclaimedPhotosLimitReached, "Ya hay 3 fotos sin usar en esta conversación. Crea el borrador con ellas o espera a que venzan.")),
     };
 
     private static readonly Dictionary<string, (string Description, string Example)> QueryDocs = new()

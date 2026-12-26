@@ -129,6 +129,14 @@ public abstract class DraftTestBase : StoreTestBase
     /// <summary>Sube una foto con la clave del chatbot y devuelve el id del archivo.</summary>
     protected static async Task<Guid> UploadBotPhoto(OrdersApi api, string key, string? conversation = Conversation)
     {
+        var response = await TryUploadBotPhoto(api, key, conversation);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await Json(response)).GetProperty("id").GetGuid();
+    }
+
+    /// <summary>Sube una foto con la clave del chatbot y devuelve la respuesta tal cual (puede ser un rechazo).</summary>
+    protected static async Task<HttpResponseMessage> TryUploadBotPhoto(OrdersApi api, string key, string? conversation = Conversation)
+    {
         using var form = new MultipartFormDataContent();
         var part = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
         part.Headers.ContentType = new("image/png");
@@ -136,9 +144,7 @@ public abstract class DraftTestBase : StoreTestBase
         var request = new HttpRequestMessage(HttpMethod.Post, "/v1/bot/files") { Content = form };
         request.Headers.Add("X-Api-Key", key);
         if (conversation is not null) request.Headers.Add("X-Conversation-Id", conversation);
-        var response = await api.Client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await Json(response)).GetProperty("id").GetGuid();
+        return await api.Client.SendAsync(request);
     }
 
     protected static async Task<string> ErrorCode(HttpResponseMessage response) => (await Json(response)).GetProperty("code").GetString()!;

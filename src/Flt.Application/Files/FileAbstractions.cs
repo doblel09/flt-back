@@ -51,6 +51,12 @@ public interface IFileStore
     void Remove(StoredFile file);
 
     Task SaveAsync(CancellationToken cancellationToken);
+
+    /// <summary>028.5: un turno por clave y conversación hasta confirmar, para contar las fotos sin reclamar de una en una.</summary>
+    Task<Flt.Application.Agenda.IExclusiveScope> BeginChatbotUploadAsync(Guid apiKeyId, string conversationId, CancellationToken cancellationToken);
+
+    /// <summary>028.5: las fotos del chatbot de esa conversación sin dueño y creadas después del límite.</summary>
+    Task<int> CountUnclaimedChatbotPhotosAsync(Guid apiKeyId, string conversationId, DateTime createdAfterUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>Quién pide un archivo: lo único que importa es si es del panel (alguna área).</summary>

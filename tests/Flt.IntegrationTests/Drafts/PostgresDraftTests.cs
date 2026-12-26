@@ -66,6 +66,8 @@ public class PostgresDraftTests : IAsyncLifetime
             s.AddSingleton<ITravelTimeProvider>(new FakeTravelTimeProvider { Seconds = 35 * 60 });
             s.RemoveAll<IClock>();
             s.AddSingleton<IClock>(_clock);
+            s.RemoveAll<Flt.Application.Files.IFileStorage>();
+            s.AddSingleton<Flt.Application.Files.IFileStorage>(new FakeFileStorage());
         });
     });
 
@@ -208,6 +210,36 @@ public class PostgresDraftTests : IAsyncLifetime
         }
 
         Assert.Equal(3, await Read(api, db => db.OrderDrafts.CountAsync()));
+    }
+
+    [Fact]
+    public async Task BOR_08_eight_photo_uploads_at_once_in_one_conversation_leave_exactly_three_unclaimed()
+    {
+        using var api = NewApi();
+        var key = await NewKey(api);
+
+        Task<HttpResponseMessage> Upload()
+        {
+            var form = new MultipartFormDataContent();
+            var part = new ByteArrayContent(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+            part.Headers.ContentType = new("image/png");
+            form.Add(part, "file", "foto.png");
+            var request = new HttpRequestMessage(HttpMethod.Post, "/v1/bot/files") { Content = form };
+            request.Headers.Add("X-Api-Key", key);
+            request.Headers.Add("X-Conversation-Id", Conversation);
+            return api.CreateClient().SendAsync(request);
+        }
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Upload()));
+
+        Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
+        foreach (var rejected in responses.Where(r => r.StatusCode != HttpStatusCode.Created))
+        {
+            Assert.Equal(HttpStatusCode.TooManyRequests, rejected.StatusCode);
+            Assert.Equal("FOTOS_SIN_RECLAMAR_MAXIMAS", (await Body(rejected)).GetProperty("code").GetString());
+        }
+
+        Assert.Equal(3, await Read(api, db => db.Files.CountAsync()));
     }
 
     [Fact]

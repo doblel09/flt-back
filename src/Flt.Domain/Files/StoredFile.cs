@@ -21,6 +21,9 @@ public static class FileRules
 
     public const int MaxFileNameLength = 100;
 
+    /// <summary>028.5: las fotos que el chatbot puede tener sin reclamar por conversación; igual que el máximo de fotos de una orden.</summary>
+    public const int MaxUnclaimedChatbotPhotos = 3;
+
     /// <summary>026: un comprobante pesa hasta 10 MB, igual que una foto.</summary>
     public const long MaxProofBytes = MaxImageBytes;
 

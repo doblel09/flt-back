@@ -116,7 +116,7 @@ public class BotOpenApiTests : DraftTestBase
                 }
 
         foreach (var code in new[] { "BORRADOR_CAMPO_NO_PERMITIDO", "BORRADOR_DATOS_PERSONALES", "BORRADOR_DIA_INVALIDO", "BORRADOR_FOTOS_INVALIDAS", "BORRADORES_ABIERTOS_MAXIMOS",
-                     "BORRADOR_CODIGO_REPETIDO", "EXISTENCIA_INSUFICIENTE", "PRODUCTO_SIN_INSTALACION", "PUNTO_NO_ENCONTRADO", "PUNTO_INVALIDO", "SOLICITUD_INVALIDA", "CONVERSACION_REQUERIDA", "ARCHIVO_INVALIDO" })
+                     "BORRADOR_CODIGO_REPETIDO", "EXISTENCIA_INSUFICIENTE", "PRODUCTO_SIN_INSTALACION", "PUNTO_NO_ENCONTRADO", "PUNTO_INVALIDO", "SOLICITUD_INVALIDA", "CONVERSACION_REQUERIDA", "ARCHIVO_INVALIDO", "FOTOS_SIN_RECLAMAR_MAXIMAS" })
             Assert.Contains(code, seen);
     }
 
@@ -162,6 +162,21 @@ public class BotOpenApiTests : DraftTestBase
         upload.Headers.Add("X-Api-Key", key);
         upload.Headers.Add("X-Conversation-Id", Conversation);
         await Expect(await api.Client.SendAsync(upload), HttpStatusCode.BadRequest, Operation(document, "POST", "/v1/bot/files"));
+
+        for (var i = 0; i < 3; i++) await UploadBotPhoto(api, key);
+        await Expect(await TryUploadBotPhoto(api, key), HttpStatusCode.TooManyRequests, Operation(document, "POST", "/v1/bot/files")); // la cuarta sin reclamar
+    }
+
+    [Fact]
+    public async Task BOR_08_the_photo_route_documents_the_limit_of_three_unclaimed_photos_and_its_error()
+    {
+        using var api = await CreateDrafts();
+        var document = await Document(api);
+        var operation = Operation(document, "POST", "/v1/bot/files");
+
+        Assert.Contains("FOTOS_SIN_RECLAMAR_MAXIMAS", DocumentedCodes(operation, 429));
+        var description = operation.GetProperty("description").GetString()!;
+        Assert.Contains("3 fotos sin reclamar", description);
     }
 
     [Fact]
