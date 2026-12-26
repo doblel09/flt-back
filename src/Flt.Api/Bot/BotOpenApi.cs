@@ -80,10 +80,11 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
             + "elegir la hora y confirmar. El enlace vence en 24 horas. Nunca mandes nombre, teléfono, correo ni dirección: el servidor los rechaza. "
             + "Repetir la misma `idempotencyKey` devuelve el mismo borrador y el mismo enlace. Hay un máximo de 3 borradores abiertos por conversación. "
             + "Síntomas: NoRing, NoAudio, DoesNotOpen, NoImage, Other (con `description`). Escribe la marca en `otherBrand` si no tienes su id. "
-            + "`apartmentCount` (de 1 a 999) es opcional: si el cliente dice que es un edificio, pregunta cuántos apartamentos tiene y mándalo; queda en la orden y el cliente lo revisa en su enlace. No lo mandes si no es un edificio o no lo sabe.",
+            + "`apartmentCount` (de 1 a 999) es opcional: si el cliente dice que es un edificio, pregunta cuántos apartamentos tiene y mándalo; queda en la orden y el cliente lo revisa en su enlace. No lo mandes si no es un edificio o no lo sabe. "
+            + "`propertyType` (`House`, `Apartment` o `Building`) es opcional: el tipo de inmueble que el cliente dijo en el chat; si dice que son varios apartamentos, manda `Building`. El enlace lo muestra ya elegido y el cliente puede cambiarlo; al completar vale lo que él deje. Otro valor da 400 `SOLICITUD_INVALIDA`.",
             $$"""
             { "idempotencyKey": "conv-8f2a-1", "otherBrand": "Kocom", "model": "KS-100", "symptoms": ["NoRing", "NoAudio"],
-              "description": "El timbre no suena desde la lluvia", "apartmentCount": 24, "requestedDate": "2026-03-11", "fileIds": ["{{Id1}}"] }
+              "description": "El timbre no suena desde la lluvia", "propertyType": "Building", "apartmentCount": 24,"requestedDate": "2026-03-11", "fileIds": ["{{Id1}}"] }
             """,
             $$"""{ "id": "{{Id2}}", "type": "Repair", "link": "https://www.flt.example/completar/p4R7x…", "expiresAt": "2026-03-11T15:00:00Z", "requestedDate": "2026-03-11" }""",
             ConversationMissing, InvalidFieldsError with { Message = "Revisa los campos marcados: symptoms." }, ExtraField, PersonalData,
@@ -92,8 +93,9 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
         ["POST /v1/bot/drafts/installation"] = new(
             "Crear un borrador de instalación",
             "Prepara la compra de equipos con instalación sin crear la orden. `items` lleva el `id` de cada producto de `GET /v1/bot/catalog` (área Intercom) y su cantidad de 1 a 10. "
-            + "El precio, el cobro, la cobertura y las horas se calculan al completar, en el servidor. El enlace vence en 24 horas. `requestedDate` es opcional: un día de `GET /v1/bot/available-days`.",
-            $$"""{ "idempotencyKey": "conv-8f2a-2", "items": [{ "productId": "{{Id1}}", "quantity": 2 }], "requestedDate": "2026-03-11" }""",
+            + "El precio, el cobro, la cobertura y las horas se calculan al completar, en el servidor. El enlace vence en 24 horas. `requestedDate` es opcional: un día de `GET /v1/bot/available-days`. "
+            + "`propertyType` (`House`, `Apartment` o `Building`) es opcional: el tipo de inmueble que el cliente dijo en el chat; el enlace lo muestra ya elegido y el cliente puede cambiarlo. Otro valor da 400 `SOLICITUD_INVALIDA`.",
+            $$"""{ "idempotencyKey": "conv-8f2a-2", "items": [{ "productId": "{{Id1}}", "quantity": 2 }], "propertyType": "Apartment", "requestedDate": "2026-03-11" }""",
             $$"""{ "id": "{{Id2}}", "type": "Installation", "link": "https://www.flt.example/completar/p4R7x…", "expiresAt": "2026-03-11T15:00:00Z", "requestedDate": "2026-03-11" }""",
             ConversationMissing, InvalidFieldsError, ExtraField, PersonalData, NoStock,
             new BotErrorDoc(400, ErrorCodes.ProductWithoutInstallation, "Ese equipo todavía no tiene tiempo de instalación definido."), InvalidDay, KeyReused, OpenLimit),

@@ -58,6 +58,7 @@ public sealed class OrderDraftService(
         var model = RepairRequestRules.Clean(request.Model);
         if (model.Length > RepairRequestRules.MaxModelLength) invalid.Add("model");
         if (request.ApartmentCount is < 1 or > RepairRequestRules.MaxApartmentCount) invalid.Add("apartmentCount");
+        var propertyType = ParsePropertyType(request.PropertyType, invalid);
 
         string brandName;
         if (request.BrandId is { } brandId)
@@ -77,7 +78,7 @@ public sealed class OrderDraftService(
         if (invalid.Count > 0) throw InvalidFields(invalid);
 
         var requestedDate = await ValidateDayAsync(request.RequestedDate, Area.Intercom, null, cancellationToken);
-        var content = new DraftContent(request.BrandId, brandName, model.Length == 0 ? null : model, symptoms.ToArray(), description.Length == 0 ? null : description, null, null, request.ApartmentCount);
+        var content = new DraftContent(request.BrandId, brandName, model.Length == 0 ? null : model, symptoms.ToArray(), description.Length == 0 ? null : description, null, null, request.ApartmentCount, propertyType);
         return await SaveNewAsync(caller, request, DraftType.Repair, content, requestedDate, (request.FileIds ?? []).Distinct().ToArray(), cancellationToken);
     }
 
@@ -87,10 +88,13 @@ public sealed class OrderDraftService(
         if (await FindExistingAsync(caller, request, DraftType.Installation, cancellationToken) is { } same) return same;
 
         // BOR-02: solo equipos activos de intercomunicación (nunca repuestos ni electrónicos), con las cantidades de la web.
+        var invalid = new List<string>();
+        var propertyType = ParsePropertyType(request.PropertyType, invalid);
+        if (invalid.Count > 0) throw InvalidFields(invalid);
         var lines = await equipmentCart.ResolveAsync(request.Items, cancellationToken);
         EnsureStock(lines);
         var requestedDate = await ValidateDayAsync(request.RequestedDate, Area.Intercom, null, cancellationToken);
-        var content = new DraftContent(null, null, null, null, null, ToItems(lines), null);
+        var content = new DraftContent(null, null, null, null, null, ToItems(lines), null, null, propertyType);
         return await SaveNewAsync(caller, request, DraftType.Installation, content, requestedDate, [], cancellationToken);
     }
 
@@ -109,6 +113,15 @@ public sealed class OrderDraftService(
         var requestedDate = await ValidateDayAsync(request.RequestedDate, Area.Electronics, pointId, cancellationToken);
         var content = new DraftContent(null, null, null, null, null, ToItems(lines), pointId);
         return await SaveNewAsync(caller, request, DraftType.Electronics, content, requestedDate, [], cancellationToken);
+    }
+
+    /// <summary>028.8: solo los nombres House, Apartment o Building (sin importar mayúsculas); un número u otro texto no vale. Devuelve la forma canónica.</summary>
+    private static string? ParsePropertyType(string? text, List<string> invalid)
+    {
+        if (text is null) return null;
+        var name = Enum.GetNames<PropertyType>().FirstOrDefault(n => n.Equals(text.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (name is null) invalid.Add("propertyType");
+        return name;
     }
 
     /// <summary>BOR-01: cualquier campo que el borrador no declara se rechaza con su nombre; los datos personales, con su propio código.</summary>
@@ -260,7 +273,7 @@ public sealed class OrderDraftService(
             point = new DraftPickupPointDto(found.Id, found.Name, found.Address);
 
         return new PublicDraftDto(
-            draft.Type.ToString(), DateTime.SpecifyKind(draft.ExpiresAtUtc, DateTimeKind.Utc), draft.RequestedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), repair, lines, point);
+            draft.Type.ToString(), DateTime.SpecifyKind(draft.ExpiresAtUtc, DateTimeKind.Utc), draft.RequestedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), repair, lines, point, content.PropertyType);
     }
 
     // --- el cliente completa ----------------------------------------------------------------------------

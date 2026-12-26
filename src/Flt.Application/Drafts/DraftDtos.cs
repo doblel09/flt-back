@@ -32,6 +32,9 @@ public sealed record CreateRepairDraftRequest : CreateDraftRequest
     /// <summary>CAP-05: los apartamentos del edificio (1 a 999), si el cliente lo dijo en el chat. Opcional; el cliente lo revisa en el enlace.</summary>
     public int? ApartmentCount { get; init; }
 
+    /// <summary>028.8: el tipo de inmueble que el cliente dijo en el chat: House, Apartment o Building. Opcional; el cliente lo revisa en el enlace.</summary>
+    public string? PropertyType { get; init; }
+
     /// <summary>Las fotos subidas con <c>POST /v1/bot/files</c> en esta conversación (hasta 3).</summary>
     public Guid[]? FileIds { get; init; }
 }
@@ -40,6 +43,9 @@ public sealed record CreateRepairDraftRequest : CreateDraftRequest
 public sealed record CreateInstallationDraftRequest : CreateDraftRequest
 {
     public CartLineDto[]? Items { get; init; }
+
+    /// <summary>028.8: el tipo de inmueble que el cliente dijo en el chat: House, Apartment o Building. Opcional; el cliente lo revisa en el enlace.</summary>
+    public string? PropertyType { get; init; }
 }
 
 /// <summary>Electrónicos: el punto de recogida y los productos (<c>productId</c> y <c>quantity</c>). La hora la elige el cliente en el enlace.</summary>
@@ -61,7 +67,7 @@ public sealed record DraftPickupPointDto(Guid Id, string Name, string Address);
 
 /// <summary>BOR-04: el resumen que ve el cliente al abrir su enlace. Sin datos personales y sin el precio de la visita (se calcula con su dirección).</summary>
 public sealed record PublicDraftDto(
-    string Type, DateTime ExpiresAt, string? RequestedDate, DraftRepairDto? Repair, IReadOnlyList<DraftLineDto>? Lines, DraftPickupPointDto? PickupPoint);
+    string Type, DateTime ExpiresAt, string? RequestedDate, DraftRepairDto? Repair, IReadOnlyList<DraftLineDto>? Lines, DraftPickupPointDto? PickupPoint, string? PropertyType = null);
 
 /// <summary>
 /// BOR-04: lo que escribe el cliente en el enlace. Reparación e instalación llevan dirección y la hora apartada (<c>HoldId</c>, como en la web);
@@ -84,7 +90,7 @@ public sealed record DraftCaller(Guid ApiKeyId, string ConversationId);
 
 /// <summary>Lo que se guarda como contenido del borrador. Nunca datos personales ni montos.</summary>
 public sealed record DraftContent(
-    Guid? BrandId, string? BrandName, string? Model, string[]? Symptoms, string? Description, CartLineDto[]? Items, Guid? PickupPointId, int? ApartmentCount = null);
+    Guid? BrandId, string? BrandName, string? Model, string[]? Symptoms, string? Description, CartLineDto[]? Items, Guid? PickupPointId, int? ApartmentCount = null, string? PropertyType = null);
 
 /// <summary>Opciones de los borradores (<c>Drafts</c> en la configuración). Los plazos no están en el código: se cambian y se reinicia.</summary>
 public sealed class DraftOptions
