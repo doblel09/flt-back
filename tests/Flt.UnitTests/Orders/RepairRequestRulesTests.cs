@@ -103,3 +103,34 @@ public class RepairRequestRulesTests
     [Fact]
     public void Names_lose_extra_spaces() => Assert.Equal("Ana Pérez", RepairRequestRules.Clean("  Ana   Pérez "));
 }
+
+/// <summary>028.7, CAP-05 y CAP-06: la cantidad de apartamentos del edificio.</summary>
+public class ApartmentCountRulesTests
+{
+    private static RepairRequestInput Valid(PropertyType type, int? count) => new(false, null, [RepairSymptom.NoRing], null, type, "Calle 1 #2", "Santo Domingo Este", 18.48, -69.83,
+        "Ana Pérez", "809 555 0100", "ana@correo.com", PaymentMethod.Cash, true, 0, count);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(24)]
+    [InlineData(999)]
+    public void CAP_05_a_building_accepts_a_count_from_1_to_999(int count) => Assert.Empty(RepairRequestRules.InvalidFields(Valid(PropertyType.Building, count)));
+
+    [Fact]
+    public void CAP_06_a_building_without_a_count_is_valid() => Assert.Empty(RepairRequestRules.InvalidFields(Valid(PropertyType.Building, null)));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    [InlineData(1000)]
+    [InlineData(9999)]
+    public void CAP_05_zero_negative_or_above_999_is_not_valid(int count) => Assert.Equal(["apartmentCount"], RepairRequestRules.InvalidFields(Valid(PropertyType.Building, count)));
+
+    [Theory]
+    [InlineData(PropertyType.House)]
+    [InlineData(PropertyType.Apartment)]
+    public void CAP_05_a_house_or_an_apartment_cannot_have_a_count(PropertyType type) => Assert.Equal(["apartmentCount"], RepairRequestRules.InvalidFields(Valid(type, 10)));
+
+    [Fact]
+    public void CAP_05_a_house_without_a_count_is_valid() => Assert.Empty(RepairRequestRules.InvalidFields(Valid(PropertyType.House, null)));
+}

@@ -67,11 +67,13 @@ public sealed class OrderReceivedModelProvider(IOrderStore orders, IPickupStore 
             };
         }
 
+        var repair = order.IsEquipment ? null : await orders.FindRepairRequestAsync(order.Id, cancellationToken);
         return new OrderReceivedModel
         {
             Name = customer.Name.Split(' ')[0],
             OrderNumber = RepairRequestRules.FormatNumber(order.Number),
             Service = OrderTexts.ServiceOf(order),
+            ApartmentCount = repair?.ApartmentCount,
             Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
             Address = $"{order.Address}, {order.City}",
             Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,
@@ -174,6 +176,7 @@ public sealed class NewOrderModelProvider(IOrderStore orders, IPickupStore picku
             Phone = customer.Phone,
             Brand = repair.BrandName,
             Symptoms = OrderEmailFacts.SymptomText(repair),
+            ApartmentCount = repair.ApartmentCount,
             Address = $"{order.Address}, {order.City}",
             Appointment = appointment is null ? null : OrderTexts.AppointmentText(appointment.StartUtc),
             Total = order.Total is { } total ? OrderEmailFacts.Money(total) : null,

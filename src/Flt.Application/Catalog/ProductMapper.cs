@@ -20,15 +20,15 @@ internal sealed class ProductMapper(IFileStorage storage, StorageOptions options
     public ProductSummaryDto Summary(Product p, IReadOnlyDictionary<Guid, Brand> brands, StoredFile? photo)
         => new(p.Id, p.Name, p.Model, p.Category?.ToString(), CategoryName(p), p.BrandId, BrandName(p, brands), p.Price, p.Area == Area.Intercom, p.IsAvailable,
             p.PropertyTypes.Select(t => t.ToString()).ToList(), photo is null ? null : Image(photo).Url, p.Usage?.ToString(),
-            p.Area == Area.Electronics ? p.Description : null);
+            p.Area == Area.Electronics ? p.Description : null, p.ApartmentCapacity);
 
     public ProductDetailDto Detail(Product p, IReadOnlyDictionary<Guid, Brand> brands, IEnumerable<StoredFile> photos, string? warranty, string? warrantyLabel = null)
         => new(p.Id, p.Name, p.Model, p.Category?.ToString(), CategoryName(p), p.BrandId, BrandName(p, brands), p.Price, p.Area == Area.Intercom, p.InstallMinutes,
             p.IsAvailable, p.PropertyTypes.Select(t => t.ToString()).ToList(), p.Description, p.Includes, warranty, photos.Select(Image).ToList(),
-            p.Usage?.ToString(), p.Usage == ProductUsage.Used ? p.Condition : null, warrantyLabel);
+            p.Usage?.ToString(), p.Usage == ProductUsage.Used ? p.Condition : null, warrantyLabel, p.ApartmentCapacity);
 
     public ProductAdminDto Admin(Product p, IReadOnlyDictionary<Guid, Brand> brands, IEnumerable<StoredFile> photos)
         => new(p.Id, p.Area.ToString(), p.Name, p.Model, p.Category?.ToString(), CategoryName(p), p.BrandId, BrandName(p, brands), p.Price, p.Stock,
             p.InstallMinutes, p.IsActive, p.Description, p.Includes, p.PropertyTypes.Select(t => t.ToString()).ToList(), p.Usage?.ToString(), p.Condition,
-            photos.Select(Image).ToList());
+            photos.Select(Image).ToList(), p.ApartmentCapacity);
 }

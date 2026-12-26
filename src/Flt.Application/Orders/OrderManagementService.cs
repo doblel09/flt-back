@@ -434,7 +434,7 @@ public sealed class OrderManagementService(
             order.DistanceKm, order.BaseFee, order.DistanceFee, order.Total, order.PaymentMethod.ToString(),
             appointment is null ? null : ToPanel(appointment), photos, notes, payments, DateTime.SpecifyKind(order.CreatedAtUtc, DateTimeKind.Utc),
             order.DataErasedAtUtc is { } erased ? DateTime.SpecifyKind(erased, DateTimeKind.Utc) : null,
-            order.Type.ToString(), lines, summary, pickupInfo, proof, order.Channel.ToString());
+            order.Type.ToString(), lines, summary, pickupInfo, proof, order.Channel.ToString(), repair?.ApartmentCount);
     }
 
     /// <summary>026: el comprobante más reciente, sin la URL del archivo (esa se pide aparte y vence).</summary>

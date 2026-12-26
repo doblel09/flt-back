@@ -57,6 +57,7 @@ public sealed class OrderDraftService(
         if (symptoms.Contains(nameof(RepairSymptom.Other)) && description.Length == 0) invalid.Add("description");
         var model = RepairRequestRules.Clean(request.Model);
         if (model.Length > RepairRequestRules.MaxModelLength) invalid.Add("model");
+        if (request.ApartmentCount is < 1 or > RepairRequestRules.MaxApartmentCount) invalid.Add("apartmentCount");
 
         string brandName;
         if (request.BrandId is { } brandId)
@@ -76,7 +77,7 @@ public sealed class OrderDraftService(
         if (invalid.Count > 0) throw InvalidFields(invalid);
 
         var requestedDate = await ValidateDayAsync(request.RequestedDate, Area.Intercom, null, cancellationToken);
-        var content = new DraftContent(request.BrandId, brandName, model.Length == 0 ? null : model, symptoms.ToArray(), description.Length == 0 ? null : description, null, null);
+        var content = new DraftContent(request.BrandId, brandName, model.Length == 0 ? null : model, symptoms.ToArray(), description.Length == 0 ? null : description, null, null, request.ApartmentCount);
         return await SaveNewAsync(caller, request, DraftType.Repair, content, requestedDate, (request.FileIds ?? []).Distinct().ToArray(), cancellationToken);
     }
 
@@ -241,7 +242,7 @@ public sealed class OrderDraftService(
         var content = ReadContent(draft);
         var photoCount = draft.Type == DraftType.Repair ? (await files.ListByOwnerAsync(OrderDraft.FileOwnerKind, draft.Id, cancellationToken)).Count : 0;
         DraftRepairDto? repair = draft.Type == DraftType.Repair
-            ? new DraftRepairDto(content.BrandName ?? "", content.Model, content.Symptoms ?? [], content.Description, photoCount)
+            ? new DraftRepairDto(content.BrandName ?? "", content.Model, content.Symptoms ?? [], content.Description, photoCount, content.ApartmentCount)
             : null;
 
         IReadOnlyList<DraftLineDto>? lines = null;
@@ -300,7 +301,7 @@ public sealed class OrderDraftService(
                 var created = await repairs.CreateAsync(new CreateRepairRequest(
                     content.BrandId, content.BrandId is null ? content.BrandName : null, content.Model, content.Symptoms, content.Description, request.PropertyType,
                     request.Address, request.City, request.Reference, request.Latitude, request.Longitude, request.HoldId,
-                    request.Name, request.Phone, request.Email, request.PaymentMethod, request.AcceptedTerms, photos.Select(p => p.Id).ToArray()),
+                    request.Name, request.Phone, request.Email, request.PaymentMethod, request.AcceptedTerms, photos.Select(p => p.Id).ToArray(), request.ApartmentCount),
                     OrderChannel.Chatbot, cancellationToken, draft.Id);
                 completed = new DraftCompletedDto(created.Id, created.Number, created.Status, created.TrackingCode, created.Total);
                 break;

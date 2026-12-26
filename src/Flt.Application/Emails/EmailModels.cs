@@ -72,6 +72,9 @@ public sealed record OrderReceivedModel : IEmailModel
     /// <summary>028.5 (BOR-09): «Chatbot» si la orden nació de un borrador del chatbot, «Web» si la hizo el cliente en la página. Vacío no muestra la fila.</summary>
     public string? Channel { get; init; }
 
+    /// <summary>028.7 (CAP-07): los apartamentos del edificio de una reparación. Vacío no muestra la fila.</summary>
+    public int? ApartmentCount { get; init; }
+
     /// <summary>El enlace para ver la orden (013), armado con el código de seguimiento.</summary>
     public required string OrderLink { get; init; }
 
@@ -157,6 +160,9 @@ public sealed record NewOrderModel : IEmailModel
     public string? Appointment { get; init; }
 
     public string? Total { get; init; }
+
+    /// <summary>028.7 (CAP-07): los apartamentos del edificio de una reparación. Vacío no muestra la fila.</summary>
+    public int? ApartmentCount { get; init; }
 
     public required string PanelLink { get; init; }
 

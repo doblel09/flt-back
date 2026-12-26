@@ -23,6 +23,10 @@
     {
         <EmailDetail Label="Dirección" Value="@Model.Address" />
     }
+    @if (Model.ApartmentCount is not null)
+    {
+        <EmailDetail Label="Apartamentos del edificio" Value="@Model.ApartmentCount.Value.ToString()" />
+    }
     @if (Model.Appointment is not null)
     {
         <EmailDetail Label="Cita" Value="@Model.Appointment" />

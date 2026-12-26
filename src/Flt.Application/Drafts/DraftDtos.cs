@@ -29,6 +29,9 @@ public sealed record CreateRepairDraftRequest : CreateDraftRequest
     public string[]? Symptoms { get; init; }
     public string? Description { get; init; }
 
+    /// <summary>CAP-05: los apartamentos del edificio (1 a 999), si el cliente lo dijo en el chat. Opcional; el cliente lo revisa en el enlace.</summary>
+    public int? ApartmentCount { get; init; }
+
     /// <summary>Las fotos subidas con <c>POST /v1/bot/files</c> en esta conversación (hasta 3).</summary>
     public Guid[]? FileIds { get; init; }
 }
@@ -49,7 +52,7 @@ public sealed record CreateElectronicsDraftRequest : CreateDraftRequest
 /// <summary>La respuesta de crear: el enlace privado para el cliente y su caducidad (24 horas). El enlace es la única forma de abrir el borrador.</summary>
 public sealed record DraftCreatedDto(Guid Id, string Type, string Link, DateTime ExpiresAt, string? RequestedDate);
 
-public sealed record DraftRepairDto(string BrandName, string? Model, IReadOnlyList<string> Symptoms, string? Description, int PhotoCount);
+public sealed record DraftRepairDto(string BrandName, string? Model, IReadOnlyList<string> Symptoms, string? Description, int PhotoCount, int? ApartmentCount = null);
 
 /// <summary>Una línea del borrador con el precio de hoy (solo instalación y electrónicos). Si el producto ya no se vende, <c>Available</c> es false y no lleva precio.</summary>
 public sealed record DraftLineDto(Guid ProductId, string Name, int Quantity, decimal? UnitPrice, bool Available);
@@ -66,7 +69,7 @@ public sealed record PublicDraftDto(
 /// </summary>
 public sealed record CompleteDraftRequest(
     string? Name, string? Phone, string? Email, string? PaymentMethod, bool AcceptedTerms, string? PropertyType,
-    string? Address, string? City, string? Reference, double? Latitude, double? Longitude, Guid? HoldId, string? Date, string? Start);
+    string? Address, string? City, string? Reference, double? Latitude, double? Longitude, Guid? HoldId, string? Date, string? Start, int? ApartmentCount = null);
 
 /// <summary>BOR-05: la orden creada (o, si el cliente reenvió, la misma de antes). Con <c>TrackingCode</c> llega a su enlace privado de la orden.</summary>
 public sealed record DraftCompletedDto(Guid OrderId, string Number, string Status, string TrackingCode, decimal? Total);
@@ -81,7 +84,7 @@ public sealed record DraftCaller(Guid ApiKeyId, string ConversationId);
 
 /// <summary>Lo que se guarda como contenido del borrador. Nunca datos personales ni montos.</summary>
 public sealed record DraftContent(
-    Guid? BrandId, string? BrandName, string? Model, string[]? Symptoms, string? Description, CartLineDto[]? Items, Guid? PickupPointId);
+    Guid? BrandId, string? BrandName, string? Model, string[]? Symptoms, string? Description, CartLineDto[]? Items, Guid? PickupPointId, int? ApartmentCount = null);
 
 /// <summary>Opciones de los borradores (<c>Drafts</c> en la configuración). Los plazos no están en el código: se cambian y se reinicia.</summary>
 public sealed class DraftOptions

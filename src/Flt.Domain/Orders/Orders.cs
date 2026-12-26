@@ -320,16 +320,19 @@ public sealed class RepairRequest
     public string? Description { get; private set; }
     public PropertyType PropertyType { get; private set; }
 
+    /// <summary>CAP-05: los apartamentos del edificio (1 a 999). Solo con tipo Edificio; vacío si el cliente no lo dijo.</summary>
+    public int? ApartmentCount { get; private set; }
+
     public IReadOnlyList<RepairSymptom> SymptomList => Symptoms.Length == 0 ? [] : Symptoms.Split(',').Select(Enum.Parse<RepairSymptom>).ToList();
 
     /// <summary>SEG-07: el texto libre que escribió el cliente se borra; la marca, el modelo y los síntomas elegidos se conservan.</summary>
     public void EraseFreeText() => Description = null;
 
-    public static RepairRequest Create(Guid orderId, Guid? brandId, string brandName, string? model, IEnumerable<RepairSymptom> symptoms, string? description, PropertyType propertyType)
+    public static RepairRequest Create(Guid orderId, Guid? brandId, string brandName, string? model, IEnumerable<RepairSymptom> symptoms, string? description, PropertyType propertyType, int? apartmentCount = null)
         => new()
         {
             Id = Guid.NewGuid(), OrderId = orderId, BrandId = brandId, BrandName = brandName, Model = model,
-            Symptoms = string.Join(',', symptoms), Description = description, PropertyType = propertyType,
+            Symptoms = string.Join(',', symptoms), Description = description, PropertyType = propertyType, ApartmentCount = apartmentCount,
         };
 }
 

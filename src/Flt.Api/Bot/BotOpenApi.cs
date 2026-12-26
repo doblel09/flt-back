@@ -48,12 +48,13 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
             "Buscar en el catálogo",
             "El catálogo público con la clave del chatbot: solo productos activos y con existencia, de intercomunicación (con instalación) y electrónicos nuevos o usados. "
             + "Trae el precio de hoy, la garantía (o las condiciones, en usados), el estado «New» o «Used» y el enlace de la web. El `id` es el que se manda en los borradores. "
+            + "`apartmentCapacity` (de 1 a 999) solo viene en las centrales: los apartamentos que soportan; un producto sin ese campo no es una central (p. ej. un teléfono). Para un edificio, compara su cantidad de apartamentos con ese número y ofrece una central que alcance; la API no lo valida. "
             + "No trae la existencia exacta ni tarifas de distancia: el cobro de una visita se calcula con la dirección del cliente. Devuelve hasta 50 productos; afina con `q`.",
             null,
             $$"""
             [{ "id": "{{Id1}}", "area": "Intercom", "name": "Videoportero Kocom", "model": "KVM-714", "brand": "Kocom", "category": "Videoportero",
                "price": 6500, "usage": "New", "condition": null, "description": "Monitor a color de 7 pulgadas.", "warrantyLabel": "Garantía",
-               "warranty": "90 días de garantía. Cubre defectos de fábrica.", "url": "https://www.flt.example/equipos/{{Id1}}" }]
+               "warranty": "90 días de garantía. Cubre defectos de fábrica.", "apartmentCapacity": 40, "url": "https://www.flt.example/equipos/{{Id1}}" }]
             """,
             new BotErrorDoc(400, ErrorCodes.InvalidRequest, "El área debe ser «intercom» (equipos de intercomunicación) o «electronics» (electrónicos).")),
 
@@ -78,10 +79,11 @@ public sealed class BotOpenApiBuilder(IApiDescriptionGroupCollectionProvider api
             "Prepara la reparación de un equipo sin crear la orden: guarda la marca, el modelo, los síntomas y las fotos, y devuelve el enlace privado que el cliente abre para escribir sus datos, "
             + "elegir la hora y confirmar. El enlace vence en 24 horas. Nunca mandes nombre, teléfono, correo ni dirección: el servidor los rechaza. "
             + "Repetir la misma `idempotencyKey` devuelve el mismo borrador y el mismo enlace. Hay un máximo de 3 borradores abiertos por conversación. "
-            + "Síntomas: NoRing, NoAudio, DoesNotOpen, NoImage, Other (con `description`). Escribe la marca en `otherBrand` si no tienes su id.",
+            + "Síntomas: NoRing, NoAudio, DoesNotOpen, NoImage, Other (con `description`). Escribe la marca en `otherBrand` si no tienes su id. "
+            + "`apartmentCount` (de 1 a 999) es opcional: si el cliente dice que es un edificio, pregunta cuántos apartamentos tiene y mándalo; queda en la orden y el cliente lo revisa en su enlace. No lo mandes si no es un edificio o no lo sabe.",
             $$"""
             { "idempotencyKey": "conv-8f2a-1", "otherBrand": "Kocom", "model": "KS-100", "symptoms": ["NoRing", "NoAudio"],
-              "description": "El timbre no suena desde la lluvia", "requestedDate": "2026-03-11", "fileIds": ["{{Id1}}"] }
+              "description": "El timbre no suena desde la lluvia", "apartmentCount": 24, "requestedDate": "2026-03-11", "fileIds": ["{{Id1}}"] }
             """,
             $$"""{ "id": "{{Id2}}", "type": "Repair", "link": "https://www.flt.example/completar/p4R7x…", "expiresAt": "2026-03-11T15:00:00Z", "requestedDate": "2026-03-11" }""",
             ConversationMissing, InvalidFieldsError with { Message = "Revisa los campos marcados: symptoms." }, ExtraField, PersonalData,

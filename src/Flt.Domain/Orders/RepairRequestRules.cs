@@ -7,7 +7,7 @@ namespace Flt.Domain.Orders;
 public sealed record RepairRequestInput(
     bool IsOtherBrand, string? OtherBrand, IReadOnlyCollection<RepairSymptom> Symptoms, string? Description, PropertyType? PropertyType,
     string? Address, string? City, double? Latitude, double? Longitude, string? Name, string? Phone, string? Email, PaymentMethod? PaymentMethod,
-    bool AcceptedTerms, int PhotoCount);
+    bool AcceptedTerms, int PhotoCount, int? ApartmentCount = null);
 
 public static class RepairRequestRules
 {
@@ -19,6 +19,7 @@ public static class RepairRequestRules
     public const int MaxModelLength = 80;
     public const int MaxDescriptionLength = 1000;
     public const int MaxEmailLength = 254;
+    public const int MaxApartmentCount = 999;
 
     /// <summary>Qué versión de los términos y del uso de datos está vigente. Cambia cuando el texto cambie.</summary>
     public const string TermsVersion = "1";
@@ -53,6 +54,8 @@ public static class RepairRequestRules
         if (r.Symptoms.Contains(RepairSymptom.Other) && Clean(r.Description).Length == 0) bad.Add("description");
         if (Clean(r.Description).Length > MaxDescriptionLength) bad.Add("description");
         if (r.PropertyType is null) bad.Add("propertyType");
+        // CAP-05: la cantidad es opcional, de 1 a 999 y solo de un edificio.
+        if (r.ApartmentCount is not null && (r.PropertyType != PropertyType.Building || r.ApartmentCount is < 1 or > MaxApartmentCount)) bad.Add("apartmentCount");
         if (Clean(r.Address).Length is 0 or > MaxAddressLength) bad.Add("address");
         if (Clean(r.City).Length is 0 or > MaxCityLength) bad.Add("city");
         if (r.Latitude is not (>= -90 and <= 90) || r.Longitude is not (>= -180 and <= 180)) bad.Add("location");

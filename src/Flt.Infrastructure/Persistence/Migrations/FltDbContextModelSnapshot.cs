@@ -199,6 +199,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("ApartmentCapacity")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Area")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1023,6 +1026,9 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("ApartmentCount")
+                        .HasColumnType("integer");
 
                     b.Property<Guid?>("BrandId")
                         .HasColumnType("uuid");

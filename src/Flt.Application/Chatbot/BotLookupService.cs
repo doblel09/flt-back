@@ -13,7 +13,7 @@ namespace Flt.Application.Chatbot;
 /// <summary>Un producto que el chatbot puede ofrecer. Sin existencia exacta y sin tarifa de distancia (EQU-06). <c>Usage</c> es <c>New</c> o <c>Used</c>.</summary>
 public sealed record BotProductDto(
     Guid Id, string Area, string Name, string? Model, string? Brand, string? Category, decimal Price, string Usage, string? Condition, string? Description,
-    string? WarrantyLabel, string? Warranty, string Url);
+    string? WarrantyLabel, string? Warranty, string Url, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] int? ApartmentCapacity = null);
 
 /// <summary>Un día con horas publicadas. <c>Label</c> es «miércoles 11 de marzo». Nunca trae horas: se eligen en el enlace del cliente.</summary>
 public sealed record BotDayDto(string Date, string Label);
@@ -108,5 +108,5 @@ public sealed class BotLookupService(
 
     private BotProductDto ToBotProduct(Area area, ProductDetailDto detail) => new(
         detail.Id, area.ToString(), detail.Name, detail.Model, detail.BrandName, detail.CategoryName, detail.Price, detail.Usage ?? "New", detail.Condition,
-        detail.Description, detail.WarrantyLabel, detail.Warranty, $"{web.Root}/{(area == Area.Intercom ? "equipos" : "electronicos")}/{detail.Id}");
+        detail.Description, detail.WarrantyLabel, detail.Warranty, $"{web.Root}/{(area == Area.Intercom ? "equipos" : "electronicos")}/{detail.Id}", detail.ApartmentCapacity);
 }

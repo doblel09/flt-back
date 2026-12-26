@@ -18,6 +18,10 @@
     {
         <EmailDetail Label="Dirección" Value="@Model.Address" />
     }
+    @if (Model.ApartmentCount is not null)
+    {
+        <EmailDetail Label="Apartamentos del edificio" Value="@Model.ApartmentCount.Value.ToString()" />
+    }
     @if (Model.Channel is not null)
     {
         <EmailDetail Label="Canal" Value="@Model.Channel" Highlight="@(Model.Channel == "Chatbot")" />

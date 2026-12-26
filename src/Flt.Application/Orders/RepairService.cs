@@ -28,7 +28,7 @@ public sealed class RepairService(
 
         var input = new RepairRequestInput(
             request.BrandId is null, request.OtherBrand, symptoms, request.Description, property, request.Address, request.City, request.Latitude, request.Longitude,
-            request.Name, request.Phone, request.Email, payment, request.AcceptedTerms, (request.PhotoIds ?? []).Length);
+            request.Name, request.Phone, request.Email, payment, request.AcceptedTerms, (request.PhotoIds ?? []).Length, request.ApartmentCount);
         var invalid = RepairRequestRules.InvalidFields(input).ToList();
         if (!symptomsOk && !invalid.Contains("symptoms")) invalid.Add("symptoms");
 
@@ -79,7 +79,7 @@ public sealed class RepairService(
         var description = RepairRequestRules.Clean(request.Description);
         orders.AddRepairRequest(RepairRequest.Create(
             orderId, brand?.Id, brand?.Name ?? RepairRequestRules.Clean(request.OtherBrand), model.Length == 0 ? null : model, symptoms.Distinct(),
-            description.Length == 0 ? null : description, property!.Value));
+            description.Length == 0 ? null : description, property!.Value, request.ApartmentCount));
         foreach (var photo in photos) photo.LinkTo("Order", orderId);
 
         // Todo o nada: con cita, la confirmación de la hora guarda también la orden dentro de su transacción; si la hora ya no está, no se crea nada.

@@ -11,7 +11,7 @@ public enum ProductUsage { New, Used }
 /// <summary>Un dato del producto que no vale, o que el área no admite.</summary>
 public sealed record ProductInput(
     Area? Area, string? Name, string? Model, ProductCategory? Category, Guid? BrandId, decimal? Price, int? Stock, int? InstallMinutes,
-    bool? IsActive, string? Description, string? Includes, IReadOnlyList<PropertyType> PropertyTypes, ProductUsage? Usage, string? Condition, string? BrandName = null);
+    bool? IsActive, string? Description, string? Includes, IReadOnlyList<PropertyType> PropertyTypes, ProductUsage? Usage, string? Condition, string? BrandName = null, int? ApartmentCapacity = null);
 
 /// <summary>
 /// Un producto del catálogo (EQU-01, EQU-08). Sirve a las dos áreas: los campos de electrónicos (uso y condición) existen
@@ -30,6 +30,7 @@ public sealed class Product
     public const decimal MaxPrice = 99_999_999m;
     public const int MaxStock = 100_000;
     public const int MaxInstallMinutes = 1440;
+    public const int MaxApartmentCapacity = 999;
 
     // Para EF Core.
     private Product() { }
@@ -53,6 +54,9 @@ public sealed class Product
 
     /// <summary>Los tipos de inmueble separados por coma (como los síntomas de una reparación).</summary>
     public string PropertyTypesText { get; private set; } = "";
+
+    /// <summary>Solo intercomunicación (CAP-01): los apartamentos que soporta una central, de 1 a 999. Vacío = no es una central.</summary>
+    public int? ApartmentCapacity { get; private set; }
 
     public ProductUsage? Usage { get; private set; }
     public string? Condition { get; private set; }
@@ -91,6 +95,7 @@ public sealed class Product
 
         if (input.Price is null or < 0 or > MaxPrice || decimal.Round(input.Price.Value, 2) != input.Price) invalid.Add("price");
         else if (input.IsActive == true && input.Price == 0) invalid.Add("price"); // no se publica sin precio
+        if (input.ApartmentCapacity is not null && (input.Area != Domain.Area.Intercom || input.ApartmentCapacity is < 1 or > MaxApartmentCapacity)) invalid.Add("apartmentCapacity");
         if (input.Stock is null or < 0 or > MaxStock) invalid.Add("stock");
         if (input.InstallMinutes is null or < 0 or > MaxInstallMinutes) invalid.Add("installMinutes");
         if (input.IsActive is null) invalid.Add("isActive");
@@ -134,6 +139,7 @@ public sealed class Product
         PropertyTypesText = string.Join(',', input.PropertyTypes.Distinct().Order());
         Usage = input.Usage;
         Condition = OrNull(input.Condition);
+        ApartmentCapacity = input.ApartmentCapacity;
     }
 
     public static string CategoryName(ProductCategory category) => category switch

@@ -9,7 +9,7 @@ namespace Flt.Application.Orders;
 public sealed record CreateRepairRequest(
     Guid? BrandId, string? OtherBrand, string? Model, string[]? Symptoms, string? Description, string? PropertyType,
     string? Address, string? City, string? Reference, double? Latitude, double? Longitude, Guid? HoldId,
-    string? Name, string? Phone, string? Email, string? PaymentMethod, bool AcceptedTerms, Guid[]? PhotoIds);
+    string? Name, string? Phone, string? Email, string? PaymentMethod, bool AcceptedTerms, Guid[]? PhotoIds, int? ApartmentCount = null);
 
 /// <summary>
 /// Lo que recibe el cliente. <c>Appointment</c> viene vacía si no se pudo medir la distancia (TAR-06): la orden queda sin cita ni cobro

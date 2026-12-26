@@ -92,6 +92,7 @@ public sealed class ProductService(IProductStore store, IAuditService audit, ICl
         ["Price"] = p.Price.ToString("0.##", CultureInfo.InvariantCulture), ["Stock"] = p.Stock.ToString(CultureInfo.InvariantCulture),
         ["InstallMinutes"] = p.InstallMinutes.ToString(CultureInfo.InvariantCulture), ["Description"] = p.Description, ["Includes"] = p.Includes,
         ["PropertyTypes"] = p.PropertyTypesText.Length == 0 ? null : p.PropertyTypesText, ["Usage"] = p.Usage?.ToString(), ["Condition"] = p.Condition,
+        ["ApartmentCapacity"] = p.ApartmentCapacity?.ToString(CultureInfo.InvariantCulture),
     };
 
     private async Task<Product> FindAsync(Guid id, ProductAccess access, CancellationToken cancellationToken)
@@ -134,7 +135,7 @@ public sealed class ProductService(IProductStore store, IAuditService audit, ICl
             if (Enum.TryParse<PropertyType>(text, true, out var t) && Enum.IsDefined(t) && !int.TryParse(text, out _)) types.Add(t); else invalid.Add("propertyTypes");
         }
 
-        return new ProductInput(area, r.Name, r.Model, category, r.BrandId, r.Price, r.Stock, r.InstallMinutes, r.IsActive, r.Description, r.Includes, types, usage, r.Condition, r.BrandName);
+        return new ProductInput(area, r.Name, r.Model, category, r.BrandId, r.Price, r.Stock, r.InstallMinutes, r.IsActive, r.Description, r.Includes, types, usage, r.Condition, r.BrandName, r.ApartmentCapacity);
     }
 
     private async Task ValidateAsync(ProductInput input, SaveProductRequest request, List<string> invalid, Product? current, CancellationToken cancellationToken)
