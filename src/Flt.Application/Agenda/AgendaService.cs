@@ -58,8 +58,8 @@ public sealed class AgendaService(
         // 028.95 (APD-01): lo mismo por la dirección real, que no se evade borrando la cookie. Va dentro del candado del área: dos peticiones a la vez no pasan del tope.
         var addressHash = addressHasher.Hash(visitor.Ip);
         if (await store.CountActiveHoldsByAddressAsync(area, addressHash, clock.UtcNow.UtcDateTime, request.ReplaceHoldId, cancellationToken) >= limits.HoldsPerAddress)
-            throw new ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.HoldLimitReached,
-                $"Ya tienes {SlotPlanner.MaxHoldsPerVisitor} horas apartadas. Termina tu solicitud con una de ellas o espera a que se libere una.");
+            throw new ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.HoldAddressLimitReached,
+                "Hay demasiadas horas apartadas desde tu conexión. Termina tu solicitud o intenta más tarde.");
 
         if (request.ReplaceHoldId is { } replaceId && await store.FindHoldAsync(replaceId, cancellationToken) is { } old)
             store.RemoveHold(old);

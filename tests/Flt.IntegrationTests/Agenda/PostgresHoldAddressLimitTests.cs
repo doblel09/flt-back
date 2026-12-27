@@ -86,7 +86,7 @@ public class PostgresHoldAddressLimitTests : IAsyncLifetime
         var refused = responses.Where(r => r.StatusCode == HttpStatusCode.TooManyRequests).ToList();
         Assert.Equal(2, refused.Count);
         foreach (var r in refused)
-            Assert.Equal("APARTADOS_MAXIMOS", (await r.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("code").GetString());
+            Assert.Equal("APARTADOS_DIRECCION_MAXIMOS", (await r.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("code").GetString());
         using (var scope = api.Services.CreateScope())
             Assert.Equal(6, await scope.ServiceProvider.GetRequiredService<FltDbContext>().SlotHolds.CountAsync());
 

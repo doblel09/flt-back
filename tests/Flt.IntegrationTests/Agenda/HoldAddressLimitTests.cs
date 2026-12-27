@@ -13,7 +13,7 @@ namespace Flt.IntegrationTests.Agenda;
 /// </summary>
 public class HoldAddressLimitTests : AgendaTestBase
 {
-    private const string Message = "Ya tienes 2 horas apartadas. Termina tu solicitud con una de ellas o espera a que se libere una.";
+    private const string Message = "Hay demasiadas horas apartadas desde tu conexión. Termina tu solicitud o intenta más tarde.";
     private const string Address = "203.0.113.5";
 
     private static async Task<Api> CreateWith(Action<Dictionary<string, string?>>? configure = null, int days = 8)
@@ -56,7 +56,7 @@ public class HoldAddressLimitTests : AgendaTestBase
 
         Assert.Equal(HttpStatusCode.TooManyRequests, seventh.StatusCode);
         var body = await Json(seventh);
-        Assert.Equal("APARTADOS_MAXIMOS", body.GetProperty("code").GetString());
+        Assert.Equal("APARTADOS_DIRECCION_MAXIMOS", body.GetProperty("code").GetString());
         Assert.Equal(Message, body.GetProperty("message").GetString());
         Assert.Equal(6, await Read(api, db => db.SlotHolds.CountAsync()));
     }

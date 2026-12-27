@@ -85,6 +85,9 @@ public static class ErrorCodes
     /// <summary>028.9 (END-07): un visitante ya tiene el máximo de horas apartadas en el área.</summary>
     public const string HoldLimitReached = "APARTADOS_MAXIMOS";
 
+    /// <summary>028.95 (APD-01): una dirección ya tiene el máximo de apartados vigentes en el área.</summary>
+    public const string HoldAddressLimitReached = "APARTADOS_DIRECCION_MAXIMOS";
+
     /// <summary>028.9 (END-08): demasiadas subidas anónimas de fotos en una hora.</summary>
     public const string UploadsTooMany = "SUBIDAS_DEMASIADAS";
 }
