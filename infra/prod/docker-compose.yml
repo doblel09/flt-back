@@ -109,7 +109,7 @@ services:
   # Única pieza que habla con Cloudflare, y solo hacia afuera. Las rutas públicas se registran en el panel
   # de Cloudflare con lo que dice cloudflared/config.yml.
   cloudflared:
-    image: cloudflare/cloudflared:2025.11.1
+    image: cloudflare/cloudflared:2026.12.2
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:
