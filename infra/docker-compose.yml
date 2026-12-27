@@ -4,7 +4,7 @@ name: flt-back
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-flt}
       POSTGRES_USER: ${POSTGRES_USER:-flt}
