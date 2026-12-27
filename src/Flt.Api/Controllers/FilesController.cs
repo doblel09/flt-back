@@ -10,7 +10,7 @@ namespace Flt.Api.Controllers;
 
 /// <summary>Subir y abrir archivos (ARC-01 a ARC-05, IMG-01 a IMG-05). Sin reglas: las aplica el servicio.</summary>
 [ApiController]
-public sealed class FilesController(IFileService files, IAuthorizationService authorization, IVisitorContext visitor) : ControllerBase
+public sealed class FilesController(IFileService files, IAuthorizationService authorization, IVisitorContext visitor, IVisitorAddressHasher addressHasher) : ControllerBase
 {
     /// <summary>Una foto del cliente. Un envío lleva un solo archivo; el servidor corta todo lo que pase de 12 MB sin leerlo completo (IMG-03).</summary>
     [HttpPost("v1/files")]
@@ -19,7 +19,7 @@ public sealed class FilesController(IFileService files, IAuthorizationService au
     [RequestSizeLimit(FileRules.MaxRequestBytes)]
     [ProducesResponseType<UploadedFileDto>(StatusCodes.Status201Created)]
     public async Task<IActionResult> UploadCustomerPhoto(IFormFile? file, CancellationToken cancellationToken)
-        => await Upload(FilePurpose.CustomerPhoto, file, cancellationToken, visitor.Ip);
+        => await Upload(FilePurpose.CustomerPhoto, file, cancellationToken, addressHasher.Hash(visitor.Ip));
 
     /// <summary>Una foto de producto: solo quien tiene sesión en el panel.</summary>
     [HttpPost("v1/panel/files/product-photos")]

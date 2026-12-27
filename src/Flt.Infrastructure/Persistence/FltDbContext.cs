@@ -411,6 +411,8 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.HasIndex(x => new { x.Area, x.StartUtc });
             e.Property(x => x.VisitorId).HasMaxLength(64);
             e.HasIndex(x => new { x.Area, x.VisitorId });
+            e.Property(x => x.AddressHash).HasMaxLength(64);
+            e.HasIndex(x => new { x.Area, x.AddressHash });
         });
 
         modelBuilder.Entity<AvailabilityBlock>(e =>

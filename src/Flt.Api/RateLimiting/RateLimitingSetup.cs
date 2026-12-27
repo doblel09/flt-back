@@ -53,6 +53,7 @@ public static class RateLimitingSetup
             o.AddPolicy(RateLimitPolicies.PasswordLink, c => Window(c, RateLimitPolicies.PasswordLink, KeyVisitor, visitors.Resolve(c), limits.PasswordLink));
             o.AddPolicy(RateLimitPolicies.Orders, c => Window(c, RateLimitPolicies.Orders, KeyVisitor, visitors.Resolve(c), limits.Orders));
             o.AddPolicy(RateLimitPolicies.Uploads, c => Window(c, RateLimitPolicies.Uploads, KeyVisitor, visitors.Resolve(c), limits.Uploads));
+            o.AddPolicy(RateLimitPolicies.Holds, c => Window(c, RateLimitPolicies.Holds, KeyVisitor, visitors.Resolve(c), limits.Holds));
             o.AddPolicy(RateLimitPolicies.DraftLinks, c => Window(c, RateLimitPolicies.DraftLinks, KeyVisitor, visitors.Resolve(c), limits.DraftLinks));
             // LIM-01: por clave y conversación, solo con una clave válida. Sin ella, la cabecera X-Conversation-Id no existe
             // para nosotros: la petición es de un visitante.

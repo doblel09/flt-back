@@ -36,6 +36,12 @@ public sealed class RateLimitOptions
     /// <summary>028.9 (END-08): subidas anónimas de fotos (`POST /v1/files`), por visitante. El panel y el chatbot no cuentan aquí.</summary>
     public RateLimitRule Uploads { get; set; } = new() { PermitLimit = 10, WindowSeconds = 3600 };
 
+    /// <summary>028.95 (APD-03): crear apartados (`POST /v1/visits/holds`), por dirección real. Frena el ciclo de liberar y volver a apartar.</summary>
+    public RateLimitRule Holds { get; set; } = new() { PermitLimit = 20, WindowSeconds = 3600 };
+
+    /// <summary>028.95 (APD-01): apartados vigentes por área y dirección real, aunque se cambie o se borre la cookie. Se suma al tope de 2 por sesión de 028.9.</summary>
+    public int HoldsPerAddress { get; set; } = 6;
+
     /// <summary>
     /// Direcciones (o redes, como 10.0.0.0/8) desde las que llega el túnel de Cloudflare. Solo de ahí se acepta
     /// CF-Connecting-IP (LIM-03). Cada valor puede traer varias separadas por coma. Sin valor por omisión: sin configurarlo, ninguna dirección declarada se acepta.

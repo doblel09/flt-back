@@ -87,6 +87,10 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AddressHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("Area")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -115,6 +119,8 @@ namespace Flt.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Area", "AddressHash");
 
                     b.HasIndex("Area", "StartUtc");
 

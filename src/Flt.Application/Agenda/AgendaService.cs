@@ -3,6 +3,7 @@ using System.Net;
 using Flt.Application.Availability;
 using Flt.Application.Common;
 using Flt.Application.Orders;
+using Flt.Application.RateLimiting;
 using Flt.Application.Settings;
 using Flt.Application.Visits;
 using Flt.Domain;
@@ -16,7 +17,7 @@ namespace Flt.Application.Agenda;
 
 public sealed class AgendaService(
     IAgendaStore store, IAvailabilityStore availability, ISettingsStore settings, IVisitQuoteService quotes, IVisitRouteResolver routes,
-    IEquipmentCart cart, IClock clock, IVisitorContext visitor) : IAgendaService
+    IEquipmentCart cart, IClock clock, IVisitorContext visitor, IVisitorAddressHasher addressHasher, RateLimitOptions limits) : IAgendaService
 {
     private sealed record BusyTravel(int Start, int End, int TravelMinutes);
 
@@ -54,6 +55,12 @@ public sealed class AgendaService(
             throw new ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.HoldLimitReached,
                 $"Ya tienes {SlotPlanner.MaxHoldsPerVisitor} horas apartadas. Termina tu solicitud con una de ellas o espera a que se libere una.");
 
+        // 028.95 (APD-01): lo mismo por la dirección real, que no se evade borrando la cookie. Va dentro del candado del área: dos peticiones a la vez no pasan del tope.
+        var addressHash = addressHasher.Hash(visitor.Ip);
+        if (await store.CountActiveHoldsByAddressAsync(area, addressHash, clock.UtcNow.UtcDateTime, request.ReplaceHoldId, cancellationToken) >= limits.HoldsPerAddress)
+            throw new ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.HoldLimitReached,
+                $"Ya tienes {SlotPlanner.MaxHoldsPerVisitor} horas apartadas. Termina tu solicitud con una de ellas o espera a que se libere una.");
+
         if (request.ReplaceHoldId is { } replaceId && await store.FindHoldAsync(replaceId, cancellationToken) is { } old)
             store.RemoveHold(old);
 
@@ -62,7 +69,7 @@ public sealed class AgendaService(
         if (plan is null || day is null || !day.Starts.Contains(minute)) throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan, duration));
 
         var hold = SlotHold.Create(area, LocalTime.ToUtc(date, minute), LocalTime.ToUtc(date, minute + duration),
-            point.Latitude, point.Longitude, TravelBefore(day, minute), clock.UtcNow.UtcDateTime, visitorId);
+            point.Latitude, point.Longitude, TravelBefore(day, minute), clock.UtcNow.UtcDateTime, visitorId, addressHash);
         store.AddHold(hold);
         await SaveOrUnavailableAsync(plan, duration, cancellationToken);
         await scope.CommitAsync(cancellationToken);

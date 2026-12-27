@@ -48,6 +48,9 @@ public sealed class AgendaStore(FltDbContext db, Flt.Application.Common.IClock c
     public Task<int> CountActiveHoldsAsync(Area area, string visitorId, DateTime nowUtc, Guid? exceptHoldId, CancellationToken cancellationToken)
         => db.SlotHolds.CountAsync(h => h.Area == area && h.VisitorId == visitorId && h.ExpiresAtUtc > nowUtc && h.Id != exceptHoldId, cancellationToken);
 
+    public Task<int> CountActiveHoldsByAddressAsync(Area area, string addressHash, DateTime nowUtc, Guid? exceptHoldId, CancellationToken cancellationToken)
+        => db.SlotHolds.CountAsync(h => h.Area == area && h.AddressHash == addressHash && h.ExpiresAtUtc > nowUtc && h.Id != exceptHoldId, cancellationToken);
+
     public async Task DeleteExpiredHoldsAsync(Area area, DateTime nowUtc, CancellationToken cancellationToken)
     {
         var cutoff = nowUtc.AddHours(-1); // un apartado vencido sigue una hora más: ver BOT-07

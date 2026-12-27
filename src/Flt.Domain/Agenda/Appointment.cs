@@ -145,12 +145,15 @@ public sealed class SlotHold
     /// <summary>028.9: la sesión del visitante que apartó la hora (un identificador al azar, no un dato personal). Vacío en lo anterior.</summary>
     public string? VisitorId { get; private set; }
 
+    /// <summary>028.95: hash con clave de la dirección real de quien apartó (nunca la dirección). Se borra con el apartado.</summary>
+    public string? AddressHash { get; private set; }
+
     public bool IsActive(DateTime nowUtc) => ExpiresAtUtc > nowUtc;
 
-    public static SlotHold Create(Area area, DateTime startUtc, DateTime endUtc, double latitude, double longitude, int? travelMinutesBefore, DateTime nowUtc, string? visitorId = null)
+    public static SlotHold Create(Area area, DateTime startUtc, DateTime endUtc, double latitude, double longitude, int? travelMinutesBefore, DateTime nowUtc, string? visitorId = null, string? addressHash = null)
         => new()
         {
             Id = Guid.NewGuid(), Area = area, StartUtc = startUtc, EndUtc = endUtc, Latitude = latitude, Longitude = longitude,
-            TravelMinutesBefore = travelMinutesBefore, ExpiresAtUtc = nowUtc.AddMinutes(SlotPlanner.HoldMinutes), VisitorId = visitorId,
+            TravelMinutesBefore = travelMinutesBefore, ExpiresAtUtc = nowUtc.AddMinutes(SlotPlanner.HoldMinutes), VisitorId = visitorId, AddressHash = addressHash,
         };
 }

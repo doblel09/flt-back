@@ -25,6 +25,7 @@ builder.Services.AddFltRateLimiting();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<Flt.Api.Bot.BotOpenApiBuilder>(); // 028.5: /openapi/bot.json, armado una vez con lo que ve el explorador de la API
 builder.Services.AddScoped<Flt.Application.Visits.IVisitorContext, Flt.Api.Visits.HttpVisitorContext>();
+builder.Services.AddSingleton<Flt.Application.Visits.IVisitorAddressHasher, Flt.Application.Visits.VisitorAddressHasher>(); // 028.95: la dirección solo se guarda como hash con clave
 builder.Services.AddScoped<Flt.Application.Audit.ICurrentUser, Flt.Api.Errors.HttpCurrentUser>();
 
 // Envío de correos en segundo plano. Las pruebas lo apagan con Emails:Dispatch:Enabled y llaman al despachador a mano.

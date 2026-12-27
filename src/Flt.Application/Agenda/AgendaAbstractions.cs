@@ -23,6 +23,9 @@ public interface IAgendaStore
     /// <summary>028.9: los apartados vigentes de ese visitante en el área, sin contar el que va a reemplazar.</summary>
     Task<int> CountActiveHoldsAsync(Area area, string visitorId, DateTime nowUtc, Guid? exceptHoldId, CancellationToken cancellationToken);
 
+    /// <summary>028.95: los apartados vigentes de esa dirección (su hash con clave) en el área, sin contar el que va a reemplazar.</summary>
+    Task<int> CountActiveHoldsByAddressAsync(Area area, string addressHash, DateTime nowUtc, Guid? exceptHoldId, CancellationToken cancellationToken);
+
     /// <summary>Borra los apartados vencidos hace más de una hora. Los vencidos recientes se conservan: confirmarlos dice que la hora se ocupó (BOT-07). Un vencido ya no ocupa la hora.</summary>
     Task DeleteExpiredHoldsAsync(Area area, DateTime nowUtc, CancellationToken cancellationToken);
 
