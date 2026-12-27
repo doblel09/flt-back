@@ -1,0 +1,44 @@
+@* «Nueva solicitud» para el técnico. No tiene diseño propio: usa la misma tarjeta del correo de orden recibida. *@
+<EmailLayout Subject="@EmailContent.NewOrderSubject(Model.OrderNumber, Model.IsStore)" Preheader="@EmailContent.NewOrderPreheader" Title="@EmailContent.NewOrderSubject(Model.OrderNumber, Model.IsStore)">
+    <EmailRow Bottom="20">@(Model.IsStore ? EmailContent.NewOrderStoreIntro : EmailContent.NewOrderIntro(Model.Appointment is not null))</EmailRow>
+    <EmailDetail Label="Orden" Value="@Model.OrderNumber" />
+    <EmailDetail Label="Cliente" Value="@Model.CustomerName" />
+    <EmailDetail Label="Celular" Value="@Model.Phone" />
+    @if (Model.Equipment is not null)
+    {
+        <EmailDetail Label="Equipos" Value="@Model.Equipment" />
+    }
+    else
+    {
+        <EmailDetail Label="Marca" Value="@Model.Brand" />
+        <EmailDetail Label="Síntomas" Value="@Model.Symptoms" />
+    }
+    @if (Model.IsStore)
+    {
+        <EmailDetail Label="Recoge" Value="@Model.PickupAt" />
+        <EmailDetail Label="Punto" Value="@Model.PickupPoint" />
+        <EmailDetail Label="Pago" Value="@Model.Payment" />
+    }
+    else
+    {
+        <EmailDetail Label="Dirección" Value="@Model.Address" />
+    }
+    @if (Model.ApartmentCount is not null)
+    {
+        <EmailDetail Label="Apartamentos del edificio" Value="@Model.ApartmentCount.Value.ToString()" />
+    }
+    @if (Model.Appointment is not null)
+    {
+        <EmailDetail Label="Cita" Value="@Model.Appointment" />
+    }
+    @if (Model.Total is not null)
+    {
+        <EmailDetail Label="@(Model.Equipment is null ? "Cobro de la visita" : "Total")" Value="@Model.Total" />
+    }
+    <EmailRow Bottom="12"> </EmailRow>
+    <EmailButton Url="@Model.PanelLink" Label="@EmailContent.NewOrderButton" />
+</EmailLayout>
+
+@code {
+    [Parameter, EditorRequired] public NewOrderModel Model { get; set; } = default!;
+}

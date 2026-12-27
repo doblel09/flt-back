@@ -67,6 +67,9 @@ public sealed class SmtpEmailSender(EmailOptions options, ILogger<SmtpEmailSende
             logo.ContentId = EmailAssets.LogoContentId;
         }
 
+        if (email.Attachment is { } attachment)
+            body.Attachments.Add(attachment.FileName, attachment.Content, ContentType.Parse(attachment.ContentType));
+
         message.Body = body.ToMessageBody();
         return message;
     }

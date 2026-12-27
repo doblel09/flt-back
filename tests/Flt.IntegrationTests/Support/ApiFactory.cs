@@ -27,6 +27,19 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public const string DefaultPassword = "Clave-Larga-Segura-91!";
     public const string SigningKey = "clave-de-firma-solo-para-pruebas-0123456789-abcdefghij";
 
+    /// <summary>La configuración de almacenamiento que la API exige para arrancar (las pruebas con PostgreSQL arman su propio host).</summary>
+    public static void UseStorage(IWebHostBuilder builder)
+    {
+        builder.UseSetting("Storage:Endpoint", "http://garage.test:3900");
+        builder.UseSetting("Storage:AccessKey", "test-access-key");
+        builder.UseSetting("Storage:SecretKey", "test-secret-key");
+        builder.UseSetting("Storage:OrphanCleanupEnabled", "false");
+        builder.UseSetting("Privacy:ErasureEnabled", "false");
+        builder.UseSetting("Store:ReleaseEnabled", "false");
+        builder.UseSetting("Drafts:CleanupEnabled", "false");
+        builder.UseSetting("Notices:SenderEnabled", "false");
+    }
+
     private readonly SqliteConnection _connection;
     private readonly bool _useTestAuthentication;
 
@@ -45,6 +58,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         ["Auth:SessionCleanup:Enabled"] = "false",
         ["Emails:Dispatch:Enabled"] = "false",
         ["Web:BaseUrl"] = "https://www.flt.example",
+        ["Storage:Endpoint"] = "http://garage.test:3900",
+        ["Storage:AccessKey"] = "test-access-key",
+        ["Storage:SecretKey"] = "test-secret-key",
+        ["Storage:OrphanCleanupEnabled"] = "false",
+        ["Privacy:ErasureEnabled"] = "false",
+        ["Store:ReleaseEnabled"] = "false",
+        ["Drafts:CleanupEnabled"] = "false",
+        ["Notices:SenderEnabled"] = "false",
+        // TAR-09: sin cookie ni IP, las pruebas son "un solo visitante"; los límites reales se prueban fijando su propio valor.
+        ["Travel:Limits:PerSession"] = "1000",
+        ["Travel:Limits:PerIp"] = "1000",
     };
 
     private readonly Action<IServiceCollection>? _configureServices;

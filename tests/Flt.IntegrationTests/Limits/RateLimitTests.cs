@@ -87,18 +87,19 @@ public class RateLimitTests
     }
 
     [Fact]
-    public async Task LIM_01_a_chatbot_client_over_the_limit_is_blocked_and_the_others_keep_going()
+    public async Task LIM_01_the_old_chatbot_client_header_without_a_key_does_not_split_the_count()
     {
+        // Hasta 006 la cabecera elegía el contador; desde 027 solo vale con una clave válida (ver ChatbotRateLimitTests).
         using var factory = Factory(new() { ["RateLimits:Chatbot:PermitLimit"] = "2" });
         var client = factory.CreateClient();
         static Task<HttpStatusCode> Ask(HttpClient c, string conversationClient)
-            => SendAsync(c, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", conversationClient), (TestRemoteAddressFilter.Header, "192.0.2.10"));
+            => SendAsync(c, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", conversationClient), ("X-Conversation-Id", conversationClient), (TestRemoteAddressFilter.Header, "192.0.2.10"));
 
         Assert.Equal(HttpStatusCode.OK, await Ask(client, "cliente-a"));
-        Assert.Equal(HttpStatusCode.OK, await Ask(client, "cliente-a"));
-        Assert.Equal(HttpStatusCode.TooManyRequests, await Ask(client, "cliente-a"));
+        Assert.Equal(HttpStatusCode.OK, await Ask(client, "cliente-b"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await Ask(client, "cliente-c")); // todo es un solo visitante
 
-        Assert.Equal(HttpStatusCode.OK, await Ask(client, "cliente-b")); // misma dirección: el chatbot es un solo servidor
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(client, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", "cliente-a"), (TestRemoteAddressFilter.Header, "192.0.2.11")));
     }
 
     // --- LIM-02: pasar el límite no pierde datos ----------------------------------------------------
@@ -255,7 +256,7 @@ public class RateLimitTests
     }
 
     [Fact]
-    public async Task LIM_04_a_blocked_account_is_logged_by_account_and_a_chatbot_client_by_client()
+    public async Task LIM_04_a_blocked_account_is_logged_by_account_and_a_chatbot_request_without_a_key_by_visitor()
     {
         var logs = new CapturingLoggerProvider();
         using var factory = Factory(new() { ["RateLimits:Panel:PermitLimit"] = "1", ["RateLimits:Chatbot:PermitLimit"] = "1" }, logs);
@@ -264,11 +265,12 @@ public class RateLimitTests
 
         await AccountGet(client, account);
         await AccountGet(client, account);
-        await SendAsync(client, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", "conv-1"));
-        await SendAsync(client, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", "conv-1"));
+        await SendAsync(client, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", "conv-1"), (TestRemoteAddressFilter.Header, "192.0.2.50"));
+        await SendAsync(client, HttpMethod.Post, "/test/chatbot", ("X-Chatbot-Client", "conv-2"), (TestRemoteAddressFilter.Header, "192.0.2.50"));
 
         Assert.Contains(logs.Messages, m => m.Contains("límite") && m.Contains("Panel") && m.Contains("cuenta") && m.Contains(account.ToString()));
-        Assert.Contains(logs.Messages, m => m.Contains("límite") && m.Contains("Chatbot") && m.Contains("cliente") && m.Contains("conv-1"));
+        Assert.Contains(logs.Messages, m => m.Contains("límite") && m.Contains("Chatbot") && m.Contains("visitante") && m.Contains("192.0.2.50"));
+        Assert.DoesNotContain(logs.Messages, m => m.Contains("conv-1") || m.Contains("conv-2"));
     }
 
     // --- lo que nunca se limita ---------------------------------------------------------------------

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Flt.Api.Controllers;
 
-/// <summary>La disponibilidad de un área (DIS-01 a DIS-05). Sin reglas: las aplica el servicio.</summary>
+/// <summary>La disponibilidad de intercomunicación (DIS-01 a DIS-05). Sin reglas: las aplica el servicio.</summary>
 public abstract class AvailabilityControllerBase(IAvailabilityService availability, Area area) : ControllerBase
 {
     [HttpGet]
@@ -30,8 +30,4 @@ public abstract class AvailabilityControllerBase(IAvailabilityService availabili
 [Authorize(Policy = AuthorizationPolicies.CanAccessIntercom)]
 public sealed class IntercomAvailabilityController(IAvailabilityService availability) : AvailabilityControllerBase(availability, Area.Intercom);
 
-/// <summary>Electrónicos: vendedor y administrador.</summary>
-[ApiController]
-[Route("v1/panel/availability/electronics")]
-[Authorize(Policy = AuthorizationPolicies.CanAccessElectronics)]
-public sealed class ElectronicsAvailabilityController(IAvailabilityService availability) : AvailabilityControllerBase(availability, Area.Electronics);
+// Electrónicos no tiene ruta de área: sus horas son de cada punto de recogida (DIS-03, ver PickupControllers).

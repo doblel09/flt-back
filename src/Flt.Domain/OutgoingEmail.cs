@@ -75,6 +75,15 @@ public sealed class OutgoingEmail
         Status = EmailStatus.Failed;
     }
 
+    /// <summary>Borrado de datos (SEG-07/08): quita la dirección y, si seguía pendiente, lo cancela sin más intentos (Failed por dato faltante).</summary>
+    public void Erase()
+    {
+        Recipient = $"borrado-{Id:N}@datos-borrados.invalid";
+        if (Status != EmailStatus.Pending) return;
+        FailureReason = EmailFailureReason.MissingData;
+        Status = EmailStatus.Failed;
+    }
+
     private void EnsurePending()
     {
         if (Status != EmailStatus.Pending)

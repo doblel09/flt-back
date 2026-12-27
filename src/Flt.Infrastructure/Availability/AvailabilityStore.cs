@@ -8,9 +8,17 @@ namespace Flt.Infrastructure.Availability;
 
 public sealed class AvailabilityStore(FltDbContext db) : IAvailabilityStore
 {
-    public async Task<IReadOnlyList<AvailabilityBlock>> ListAsync(Area area, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AvailabilityBlock>> ListAsync(Area area, DateOnly from, DateOnly to, CancellationToken cancellationToken, Guid? pickupPointId = null)
     {
-        var blocks = await db.AvailabilityBlocks.Where(b => b.Area == area && b.Date >= from && b.Date <= to).ToListAsync(cancellationToken);
+        var blocks = await db.AvailabilityBlocks
+            .Where(b => b.Area == area && b.PickupPointId == pickupPointId && b.Date >= from && b.Date <= to).ToListAsync(cancellationToken);
+        return blocks.OrderBy(b => b.Date).ThenBy(b => b.Start).ToList();
+    }
+
+    public async Task<IReadOnlyList<AvailabilityBlock>> ListPickupBlocksAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var blocks = await db.AvailabilityBlocks
+            .Where(b => b.Area == Area.Electronics && b.PickupPointId != null && b.Date >= from && b.Date <= to).ToListAsync(cancellationToken);
         return blocks.OrderBy(b => b.Date).ThenBy(b => b.Start).ToList();
     }
 

@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
         with: { global-json-file: global.json }
+      # 028.9 (END-13): falla con una vulnerabilidad de gravedad alta o crítica, directa o transitiva (el script lee el texto de dotnet list, que no falla solo).
+      - name: Auditoría de dependencias NuGet
+        run: bash .github/scripts/audit-nuget.sh
       # Docker ya viene en el runner: las migraciones corren contra PostgreSQL con Testcontainers.
       - run: dotnet test Flt.slnx --configuration Release
 

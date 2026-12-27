@@ -19,6 +19,7 @@ public sealed class VisitSlotsController(IAgendaService agenda) : ControllerBase
         => Ok(await agenda.FindSlotsAsync(Area.Intercom, request, cancellationToken));
 
     [HttpPost("holds")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting(Flt.Api.RateLimiting.RateLimitPolicies.Holds)] // 028.95: 20 por hora por dirección
     [ProducesResponseType<HoldDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> Hold([FromBody] HoldSlotRequest request, CancellationToken cancellationToken)
         => Ok(await agenda.HoldAsync(Area.Intercom, request, cancellationToken));

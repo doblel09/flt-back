@@ -19,6 +19,11 @@ public sealed class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorH
             logger.LogInformation("Error explicado al cliente: {Code} ({Status}).", e.Code, (int)e.Status);
             await Write(context, (int)e.Status, new ErrorDto(e.Code, e.Message, e.Details));
         }
+        catch (BadHttpRequestException e) when (e.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            // IMG-03: el servidor corta lo que pasa del límite sin leerlo completo.
+            await Write(context, StatusCodes.Status413PayloadTooLarge, new ErrorDto(ErrorCodes.FileTooLarge, "La foto pesa demasiado. Elige una más liviana (hasta 10 MB)."));
+        }
         catch (Exception e)
         {
             logger.LogError(e, "Falló la petición {Method} {Path}.", context.Request.Method, context.Request.Path.Value);

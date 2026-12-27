@@ -36,7 +36,9 @@ public sealed class GoogleRoutesTravelTimeProvider(HttpClient http, IOptions<Tra
         {
             using var response = await http.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode)
-                throw new TravelProviderException($"Google Routes respondió {(int)response.StatusCode}.");
+                throw new TravelProviderException(response.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+                    ? "Google Routes respondió 429: se agotó su cuota."
+                    : $"Google Routes respondió {(int)response.StatusCode}.");
 
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(timeout.Token));
             if (!json.RootElement.TryGetProperty("routes", out var routes) || routes.GetArrayLength() == 0)

@@ -39,7 +39,7 @@ public sealed class ProbeController(FltDbContext db, IAuditService audit) : Cont
     [EnableRateLimiting(RateLimitPolicies.Orders)]
     public IActionResult Orders() => Ok();
 
-    /// <summary>Como las rutas del chatbot del 027: se cuenta por cliente de la conversación.</summary>
+    /// <summary>La política del chatbot sin clave: se cuenta por visitante (027). Con clave válida se cuenta por clave y conversación.</summary>
     [HttpPost("chatbot")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Chatbot)]

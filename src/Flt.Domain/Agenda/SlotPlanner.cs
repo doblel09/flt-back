@@ -13,6 +13,9 @@ public static class SlotPlanner
     public const int StepMinutes = 30;
     public const int HoldMinutes = 10;
 
+    /// <summary>028.9 (END-07): los apartados vigentes que un mismo visitante puede tener en un área. Cambiar de hora reemplaza el apartado y no suma.</summary>
+    public const int MaxHoldsPerVisitor = 2;
+
     /// <summary>
     /// Las horas de inicio posibles de un día, en minutos desde la medianoche.
     /// Cada hora cabe en un bloque publicado, cae en :00 o :30, no está antes de <paramref name="earliestMinute"/> y deja el viaje

@@ -17,8 +17,15 @@ public sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOption
         Check(failures, nameof(options.PasswordLink), options.PasswordLink);
         Check(failures, nameof(options.Orders), options.Orders);
         Check(failures, nameof(options.Chatbot), options.Chatbot);
+        Check(failures, nameof(options.ChatbotKey), options.ChatbotKey);
+        Check(failures, nameof(options.ChatbotDrafts), options.ChatbotDrafts);
+        Check(failures, nameof(options.DraftLinks), options.DraftLinks);
+        Check(failures, nameof(options.Uploads), options.Uploads);
+        Check(failures, nameof(options.Holds), options.Holds);
+        if (options.HoldsPerAddress < 1)
+            failures.Add("RateLimits:HoldsPerAddress debe ser 1 o más.");
 
-        foreach (var proxy in options.TrustedProxies ?? [])
+        foreach (var proxy in VisitorAddress.SplitEntries(options.TrustedProxies))
             if (VisitorAddress.ParseNetwork(proxy) is null)
                 failures.Add($"RateLimits:TrustedProxies tiene «{proxy}», que no es una dirección ni una red (por ejemplo 10.0.0.0/8).");
 

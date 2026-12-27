@@ -32,6 +32,7 @@ public class PostgresAuthTests : IAsyncLifetime
         b.UseSetting("InitialUsers:Technician:Email", ApiFactory.TechnicianEmail);
         b.UseSetting("InitialUsers:Salesperson:Email", ApiFactory.SalespersonEmail);
         b.UseSetting("InitialUsers:DefaultPassword", ApiFactory.DefaultPassword);
+        ApiFactory.UseStorage(b);
         b.UseSetting("Auth:SigningKey", ApiFactory.SigningKey);
         b.UseSetting("Auth:SessionCleanup:Enabled", "false");
         b.UseSetting("Web:BaseUrl", "https://www.flt.example");

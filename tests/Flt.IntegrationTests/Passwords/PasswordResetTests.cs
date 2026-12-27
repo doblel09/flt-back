@@ -96,7 +96,9 @@ public class PasswordResetTests
         using var app = await AuthApp.StartAsync();
         var technician = await app.RequestPasswordTokenAsync(app.Technician);
         var salesperson = await app.RequestPasswordTokenAsync(app.Salesperson);
-        var tampered = technician[..^1] + (technician[^1] == 'A' ? 'B' : 'A');
+        // Se cambia un carácter del medio: el último de un base64 puede no alterar los bytes y a veces el token seguiría siendo válido.
+        var middle = technician.Length / 2;
+        var tampered = technician[..middle] + (technician[middle] == 'A' ? 'B' : 'A') + technician[(middle + 1)..];
         // El token del técnico con el identificador del vendedor.
         var swapped = salesperson.Split('.')[0] + "." + string.Join('.', technician.Split('.')[1..]);
 

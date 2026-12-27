@@ -1,0 +1,22 @@
+# 028.9 (END-13): Dependabot revisa cada semana NuGet, Docker (imagen de la API y los compose) y las acciones de GitHub.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directories:
+      - /infra
+      - /infra/prod
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

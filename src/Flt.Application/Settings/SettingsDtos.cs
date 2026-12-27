@@ -21,6 +21,9 @@ public sealed record UpdateBrandRequest(string? Name, [Required] bool? IsActive)
 
 public sealed record BusinessProfileDto(string Name, string? Email, string? Phone, string? WhatsApp, string? InvoiceAddress);
 
+/// <summary>Lo que ve el sitio público: sin dirección ni punto de partida. Lo que el administrador no escribió va vacío.</summary>
+public sealed record PublicBusinessDto(string Name, string Phone, string WhatsApp, string Email, string City);
+
 public sealed record UpdateBusinessProfileRequest(string? Name, string? Email, string? Phone, string? WhatsApp, string? InvoiceAddress);
 
 public sealed record BankAccountDto(Guid Id, string Bank, string Number, string Holder, bool IsActive);

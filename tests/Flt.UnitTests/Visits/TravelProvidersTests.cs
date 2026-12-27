@@ -4,6 +4,8 @@ using Flt.Application.Visits;
 using Flt.Infrastructure.Visits;
 using Microsoft.Extensions.Options;
 
+using Microsoft.Extensions.Configuration;
+
 namespace Flt.UnitTests.Visits;
 
 public class TravelProvidersTests
@@ -69,6 +71,7 @@ public class TravelProvidersTests
     [Theory]
     [InlineData(HttpStatusCode.Forbidden, "{}")]
     [InlineData(HttpStatusCode.InternalServerError, "")]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}""")]
     [InlineData(HttpStatusCode.OK, """{"routes":[]}""")]
     [InlineData(HttpStatusCode.OK, "{}")]
     [InlineData(HttpStatusCode.OK, "esto no es json")]
@@ -111,4 +114,51 @@ public class TravelProvidersTests
     [InlineData(61, false)]
     public void The_timeout_must_be_reasonable(int seconds, bool valid)
         => Assert.Equal(valid, new TravelOptionsValidator().Validate(null, new TravelOptions { Google = { TimeoutSeconds = seconds } }).Succeeded);
+
+    [Theory]
+    [InlineData(0, 4, 24, null, false)]
+    [InlineData(2, 0, 24, null, false)]
+    [InlineData(2, 4, 0, null, false)]
+    [InlineData(2, 4, 24, 0, false)]
+    [InlineData(2, 4, 24, null, true)]
+    [InlineData(2, 4, 24, 500, true)]
+    public void The_limits_must_be_positive_and_the_daily_limit_is_optional(int perSession, int perIp, int windowHours, int? daily, bool valid)
+        => Assert.Equal(valid, new TravelOptionsValidator().Validate(null, new TravelOptions
+        {
+            DailyLimit = daily, Limits = { PerSession = perSession, PerIp = perIp, WindowHours = windowHours },
+        }).Succeeded);
+
+    [Fact]
+    public void By_default_a_session_gets_2_points_an_ip_gets_4_in_24_hours_and_there_is_no_daily_limit()
+    {
+        var options = new TravelOptions();
+
+        Assert.Equal((2, 4, 24), (options.Limits.PerSession, options.Limits.PerIp, options.Limits.WindowHours));
+        Assert.Null(options.DailyLimit);
+    }
+
+    [Fact]
+    public async Task Google_asks_once_and_does_not_retry_when_its_quota_is_exhausted()
+    {
+        var calls = 0;
+        var handler = new StubHandler(_ => { calls++; return Json("""{"error":{"status":"RESOURCE_EXHAUSTED"}}""", HttpStatusCode.TooManyRequests); });
+
+        var error = await Assert.ThrowsAsync<TravelProviderException>(() => Google(handler).GetRouteAsync(From, To, default));
+
+        Assert.Equal(1, calls);
+        Assert.Contains("429", error.Message);
+    }
+
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("500", 500)]
+    public void An_empty_daily_limit_in_the_environment_means_no_limit(string value, int? expected)
+    {
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Travel:DailyLimit"] = value }).Build();
+
+        var options = configuration.GetSection(TravelOptions.SectionName).Get<TravelOptions>()!;
+
+        Assert.Equal(expected, options.DailyLimit);
+    }
 }

@@ -5,6 +5,12 @@ public enum EmailTemplate
 {
     CreatePassword,
     PasswordChanged,
+    OrderReceived,
+    NewOrder,
+    AppointmentUpdated,
+    InvoiceIssued,
+    StoreOrderReleased,
+    ProofReceived,
 }
 
 public enum EmailStatus
@@ -27,4 +33,6 @@ public enum EmailFailureReason
 public enum EmailReferenceType
 {
     User,
+    Order,
+    Invoice,
 }

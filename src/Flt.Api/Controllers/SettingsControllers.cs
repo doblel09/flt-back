@@ -52,6 +52,16 @@ public sealed class BrandsController(IBrandService brands) : ControllerBase
         => Ok(await brands.UpdateAsync(id, request, cancellationToken));
 }
 
+/// <summary>Datos públicos del negocio para el sitio (017): nombre, contactos y ciudad. Sin sesión, con el límite general.</summary>
+[ApiController]
+public sealed class PublicBusinessController(IBusinessService business) : ControllerBase
+{
+    [HttpGet("v1/negocio")]
+    [AllowAnonymous]
+    [ProducesResponseType<PublicBusinessDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> Get(CancellationToken cancellationToken) => Ok(await business.GetPublicAsync(cancellationToken));
+}
+
 /// <summary>Datos del negocio y cuentas bancarias. Solo el administrador.</summary>
 [ApiController]
 [Route("v1/panel")]

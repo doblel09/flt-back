@@ -86,6 +86,9 @@ public static class SettingsSeeder
     {
         if (!db.ServiceRates.Any()) db.ServiceRates.Add(ServiceRates.CreateDefault());
         if (!db.BusinessProfiles.Any()) db.BusinessProfiles.Add(BusinessProfile.CreateDefault());
+        // Las tres garantías nacen vacías: el negocio aún no define su duración ni su cobertura (015).
+        foreach (var type in Enum.GetValues<Flt.Domain.Invoices.InvoiceType>().Where(t => !db.Warranties.Any(w => w.Type == t)))
+            db.Warranties.Add(Flt.Domain.Invoices.Warranty.CreateEmpty(type));
         if (!db.Brands.Any())
             foreach (var name in InitialBrands)
                 db.Brands.Add(Brand.Create(name));

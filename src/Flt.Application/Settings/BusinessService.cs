@@ -7,6 +7,16 @@ namespace Flt.Application.Settings;
 
 public sealed class BusinessService(ISettingsStore store, IAuditService audit) : IBusinessService
 {
+    /// <summary>El negocio atiende en Santo Domingo Este; la web muestra solo la ciudad.</summary>
+    private const string City = "Santo Domingo Este";
+
+    public async Task<PublicBusinessDto> GetPublicAsync(CancellationToken cancellationToken)
+    {
+        var profile = await store.GetBusinessAsync(cancellationToken);
+        await store.SaveAsync(cancellationToken); // por si es la primera vez y el registro se acaba de crear
+        return new PublicBusinessDto(profile.Name, profile.Phone ?? "", profile.WhatsApp ?? "", profile.Email ?? "", City);
+    }
+
     public async Task<BusinessProfileDto> GetProfileAsync(CancellationToken cancellationToken)
     {
         var profile = await store.GetBusinessAsync(cancellationToken);

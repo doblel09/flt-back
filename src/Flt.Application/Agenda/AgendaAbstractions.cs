@@ -20,6 +20,12 @@ public interface IAgendaStore
 
     Task<SlotHold?> FindHoldAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>028.9: los apartados vigentes de ese visitante en el área, sin contar el que va a reemplazar.</summary>
+    Task<int> CountActiveHoldsAsync(Area area, string visitorId, DateTime nowUtc, Guid? exceptHoldId, CancellationToken cancellationToken);
+
+    /// <summary>028.95: los apartados vigentes de esa dirección (su hash con clave) en el área, sin contar el que va a reemplazar.</summary>
+    Task<int> CountActiveHoldsByAddressAsync(Area area, string addressHash, DateTime nowUtc, Guid? exceptHoldId, CancellationToken cancellationToken);
+
     /// <summary>Borra los apartados vencidos hace más de una hora. Los vencidos recientes se conservan: confirmarlos dice que la hora se ocupó (BOT-07). Un vencido ya no ocupa la hora.</summary>
     Task DeleteExpiredHoldsAsync(Area area, DateTime nowUtc, CancellationToken cancellationToken);
 
@@ -28,6 +34,9 @@ public interface IAgendaStore
     void RemoveHold(SlotHold hold);
 
     void AddAppointment(Appointment appointment);
+
+    /// <summary>La cita de la orden, para cambiarla.</summary>
+    Task<Appointment?> FindAppointmentByOrderAsync(Guid orderId, CancellationToken cancellationToken);
 
     /// <summary>Los cambios de la cita y del apartado se guardan juntos.</summary>
     Task SaveAsync(CancellationToken cancellationToken);
@@ -45,7 +54,14 @@ public interface IAgendaService
     /// Convierte el apartado en una cita Pendiente (CIT-06). Si el apartado venció y la hora ya se ocupó, falla con
     /// HORA_NO_DISPONIBLE y otras horas (BOT-07). Lo usa la solicitud de reparación (012).
     /// </summary>
-    Task<AppointmentDto> ConfirmHoldAsync(Guid holdId, Guid? orderId, CancellationToken cancellationToken);
+    /// <remarks>
+    /// <paramref name="requiredMinutes"/> (021): la duración que necesita la orden; un apartado más corto falla con HORA_NO_DISPONIBLE.
+    /// <paramref name="beforeSave"/> corre dentro de la transacción de la hora, justo antes de guardar: si lanza, no se guarda nada (todo o nada).
+    /// </remarks>
+    Task<AppointmentDto> ConfirmHoldAsync(Guid holdId, Guid? orderId, CancellationToken cancellationToken, int? requiredMinutes = null, Func<CancellationToken, Task>? beforeSave = null);
+
+    /// <summary>CIT-08: mueve la cita pendiente a otra hora de las ofrecidas y la aparta 24 horas para el cliente.</summary>
+    Task<AppointmentDto> ProposeAsync(Guid orderId, string? date, string? start, CancellationToken cancellationToken);
 
     Task<AgendaDto> GetAgendaAsync(Area area, string? from, CancellationToken cancellationToken);
 }

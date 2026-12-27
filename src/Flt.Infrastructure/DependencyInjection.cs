@@ -1,5 +1,6 @@
 using Flt.Application.Agenda;
 using Flt.Infrastructure.Agenda;
+using Flt.Infrastructure.Files;
 using Flt.Application.Visits;
 using Flt.Infrastructure.Visits;
 using Flt.Application.Availability;
@@ -84,6 +85,9 @@ public static class DependencyInjection
         // Historial de cambios (006).
         services.AddScoped<IAuditStore, AuditStore>();
 
+        // Clave del chatbot (027).
+        services.AddScoped<Flt.Application.Chatbot.IApiKeyStore, Flt.Infrastructure.Chatbot.ApiKeyStore>();
+
         // Ajustes del negocio (007).
         services.AddScoped<ISettingsStore, SettingsStore>();
 
@@ -92,14 +96,57 @@ public static class DependencyInjection
         services.AddOptions<TravelOptions>()
             .Bind(configuration.GetSection(TravelOptions.SectionName))
             .ValidateOnStart();
+        services.AddSingleton<IRouteQuota, InMemoryRouteQuota>(); // TAR-09: el contador va en memoria por ahora
+        services.AddSingleton<IRouteCache, InMemoryRouteCache>(); // TAR-08
         if (string.Equals(configuration[$"{TravelOptions.SectionName}:Provider"], "StraightLine", StringComparison.OrdinalIgnoreCase))
             services.AddSingleton<ITravelTimeProvider, StraightLineTravelTimeProvider>();
         else
             services.AddSingleton<ITravelTimeProvider>(sp => new GoogleRoutesTravelTimeProvider(new HttpClient(), sp.GetRequiredService<IOptions<TravelOptions>>())); // un solo HttpClient: sin paquetes extra
 
+        // Órdenes de reparación (012).
+        services.AddScoped<Flt.Application.Orders.IOrderStore, Flt.Infrastructure.Orders.OrderStore>();
+        services.AddScoped<Flt.Application.Orders.IPaymentProofStore, Flt.Infrastructure.Orders.PaymentProofStore>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.ProofReceivedModelProvider>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.OrderReceivedModelProvider>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.AppointmentUpdatedModelProvider>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.NewOrderModelProvider>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Orders.StoreOrderReleasedModelProvider>();
+
+        // Facturas y garantías (015).
+        services.AddScoped<Flt.Application.Invoices.IInvoiceStore, Flt.Infrastructure.Invoices.InvoiceStore>();
+        services.AddScoped<Flt.Application.Invoices.IWarrantyStore, Flt.Infrastructure.Invoices.WarrantyStore>();
+        services.AddSingleton<Flt.Application.Invoices.IInvoicePdfGenerator, Flt.Infrastructure.Invoices.InvoicePdfGenerator>();
+        services.AddScoped<IEmailModelProvider, Flt.Infrastructure.Invoices.InvoiceIssuedModelProvider>();
+
+        // Catálogo (019).
+        services.AddScoped<Flt.Application.Catalog.IProductStore, Flt.Infrastructure.Catalog.ProductStore>();
+
+        // Borradores de orden del chatbot (028.5).
+        services.AddScoped<Flt.Application.Drafts.IOrderDraftStore, Flt.Infrastructure.Drafts.OrderDraftStore>();
+        services.AddSingleton(configuration.GetSection(Flt.Application.Drafts.DraftOptions.SectionName).Get<Flt.Application.Drafts.DraftOptions>() ?? new Flt.Application.Drafts.DraftOptions());
+
+        // Aviso de orden completada a n8n (028.6). La dirección y el secreto salen del entorno; sin dirección no se envía nada.
+        services.AddSingleton<IValidateOptions<Flt.Application.Notices.NoticeOptions>, Flt.Infrastructure.Notices.NoticeOptionsValidator>();
+        services.AddOptions<Flt.Application.Notices.NoticeOptions>()
+            .Bind(configuration.GetSection(Flt.Application.Notices.NoticeOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<Flt.Application.Notices.NoticeOptions>>().Value);
+        services.AddScoped<Flt.Application.Notices.IOrderNoticeStore, Flt.Infrastructure.Notices.OrderNoticeStore>();
+        services.AddSingleton<Flt.Application.Notices.IWebhookSender>(sp =>
+        {
+            var notices = sp.GetRequiredService<Flt.Application.Notices.NoticeOptions>();
+            return new Flt.Infrastructure.Notices.HttpWebhookSender(Flt.Infrastructure.Notices.HttpWebhookSender.CreateClient(notices), notices);
+        });
+
+        // Archivos (011).
+        services.AddFltFiles(configuration);
+
         // Disponibilidad (008).
         services.AddScoped<IAvailabilityStore, AvailabilityStore>();
         services.AddScoped<IAgendaStore, AgendaStore>();
+
+        // Puntos de recogida (024).
+        services.AddScoped<Flt.Application.Pickup.IPickupStore, Flt.Infrastructure.Pickup.PickupStore>();
 
         // Cambio de contraseña por enlace (005). La dirección de la web sale del entorno.
         services.AddSingleton<IValidateOptions<WebOptions>, WebOptionsValidator>();

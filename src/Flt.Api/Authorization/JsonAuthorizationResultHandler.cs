@@ -14,6 +14,13 @@ public sealed class JsonAuthorizationResultHandler : IAuthorizationMiddlewareRes
         if (result.Challenged)
         {
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            // Sin clave, inventada o con una letra cambiada: siempre el mismo mensaje, sin pistas (BOT-02).
+            if (policy.AuthenticationSchemes.Contains(Flt.Api.Bot.ChatbotKeyDefaults.Scheme))
+            {
+                await context.Response.WriteAsJsonAsync(new ErrorDto(ErrorCodes.InvalidApiKey, "La clave del chatbot no es válida."));
+                return;
+            }
+
             await context.Response.WriteAsJsonAsync(new ErrorDto(ErrorCodes.NotAuthenticated, "Debes iniciar sesión para continuar."));
             return;
         }
