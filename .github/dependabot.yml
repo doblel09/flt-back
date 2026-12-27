@@ -1,22 +1,50 @@
-# 028.9 (END-13): Dependabot revisa cada semana NuGet, Docker (imagen de la API y los compose) y las acciones de GitHub.
+# Dependabot semanal. Un solo Pull Request por ecosistema con las versiones menores y los parches.
+# Las versiones MAYORES de la plataforma (.NET, PostgreSQL) no se proponen: se suben a mano, con su requerimiento y pruebas.
 version: 2
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 3
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "dotnet/sdk"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directories:
       - /infra
       - /infra/prod
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      menores-y-parches:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      acciones:
+        patterns: ["*"]
