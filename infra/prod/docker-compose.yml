@@ -42,7 +42,7 @@ services:
 
   # Prepara Garage una vez (nodo, llave y bucket) y termina. La API espera a que acabe.
   garage-init:
-    image: curlimages/curl:8.11.1
+    image: curlimages/curl:8.24.0
     depends_on: [garage]
     entrypoint: ["/bin/sh", "/init.sh"]
     environment:
