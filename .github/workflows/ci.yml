@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-dotnet@v6
         with: { global-json-file: global.json }
       # 028.9 (END-13): falla con una vulnerabilidad de gravedad alta o crítica, directa o transitiva (el script lee el texto de dotnet list, que no falla solo).
       - name: Auditoría de dependencias NuGet
