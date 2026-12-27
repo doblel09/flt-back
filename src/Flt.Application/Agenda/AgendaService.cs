@@ -16,7 +16,7 @@ namespace Flt.Application.Agenda;
 
 public sealed class AgendaService(
     IAgendaStore store, IAvailabilityStore availability, ISettingsStore settings, IVisitQuoteService quotes, IVisitRouteResolver routes,
-    IEquipmentCart cart, IClock clock) : IAgendaService
+    IEquipmentCart cart, IClock clock, IVisitorContext visitor) : IAgendaService
 {
     private sealed record BusyTravel(int Start, int End, int TravelMinutes);
 
@@ -48,6 +48,12 @@ public sealed class AgendaService(
         await using var scope = await store.BeginExclusiveAsync(area, cancellationToken);
         await store.DeleteExpiredHoldsAsync(area, clock.UtcNow.UtcDateTime, cancellationToken);
 
+        // 028.9 (END-07): un visitante no acapara horas. Cambiar de hora (reemplazar su apartado) no suma.
+        var visitorId = visitor.SessionId;
+        if (await store.CountActiveHoldsAsync(area, visitorId, clock.UtcNow.UtcDateTime, request.ReplaceHoldId, cancellationToken) >= SlotPlanner.MaxHoldsPerVisitor)
+            throw new ApiException(HttpStatusCode.TooManyRequests, ErrorCodes.HoldLimitReached,
+                $"Ya tienes {SlotPlanner.MaxHoldsPerVisitor} horas apartadas. Termina tu solicitud con una de ellas o espera a que se libere una.");
+
         if (request.ReplaceHoldId is { } replaceId && await store.FindHoldAsync(replaceId, cancellationToken) is { } old)
             store.RemoveHold(old);
 
@@ -56,7 +62,7 @@ public sealed class AgendaService(
         if (plan is null || day is null || !day.Starts.Contains(minute)) throw Unavailable(plan is null ? EmptyDays() : ToDtos(plan, duration));
 
         var hold = SlotHold.Create(area, LocalTime.ToUtc(date, minute), LocalTime.ToUtc(date, minute + duration),
-            point.Latitude, point.Longitude, TravelBefore(day, minute), clock.UtcNow.UtcDateTime);
+            point.Latitude, point.Longitude, TravelBefore(day, minute), clock.UtcNow.UtcDateTime, visitorId);
         store.AddHold(hold);
         await SaveOrUnavailableAsync(plan, duration, cancellationToken);
         await scope.CommitAsync(cancellationToken);

@@ -33,9 +33,12 @@ public sealed class RateLimitOptions
     /// <summary>028.5 (BOR-06): consultas del enlace privado de un borrador, por visitante, para que un código no se adivine a base de intentos.</summary>
     public RateLimitRule DraftLinks { get; set; } = new() { PermitLimit = 30, WindowSeconds = 60 };
 
+    /// <summary>028.9 (END-08): subidas anónimas de fotos (`POST /v1/files`), por visitante. El panel y el chatbot no cuentan aquí.</summary>
+    public RateLimitRule Uploads { get; set; } = new() { PermitLimit = 10, WindowSeconds = 3600 };
+
     /// <summary>
     /// Direcciones (o redes, como 10.0.0.0/8) desde las que llega el túnel de Cloudflare. Solo de ahí se acepta
-    /// CF-Connecting-IP (LIM-03). Sin valor por omisión: sin configurarlo, ninguna dirección declarada se acepta.
+    /// CF-Connecting-IP (LIM-03). Cada valor puede traer varias separadas por coma. Sin valor por omisión: sin configurarlo, ninguna dirección declarada se acepta.
     /// No lleva valor inicial porque la configuración amplía los arreglos en lugar de reemplazarlos.
     /// </summary>
     public string[]? TrustedProxies { get; set; }

@@ -88,6 +88,8 @@ services:
       Emails__Smtp__From: ${EMAIL_FROM:?Define EMAIL_FROM en .env.prod}
       # Solo del tráfico que llega por el túnel (la red edge) se acepta CF-Connecting-IP.
       RateLimits__TrustedProxies__0: ${EDGE_SUBNET:-172.29.77.0/24}
+      # 028.9 (END-11): el nombre de host de la API (por ejemplo api.ejemplo.com). Con * la API arranca pero avisa en el registro.
+      AllowedHosts: ${ALLOWED_HOSTS:-*}
     networks: [edge, data]
     logging: *logging
 

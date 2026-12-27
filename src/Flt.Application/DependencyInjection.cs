@@ -15,7 +15,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddFltApplication(this IServiceCollection services)
     {
-        services.AddScoped<IHealthService, HealthService>();
+        services.AddSingleton<HealthCache>(); // 028.9: la caché de 5 s del estado se comparte entre peticiones
+        services.AddScoped<HealthService>();
+        services.AddScoped<IHealthService, CachedHealthService>();
         services.AddScoped<Files.IFileService, Files.FileService>();
         services.AddScoped<Orders.IRepairService, Orders.RepairService>();
         services.AddScoped<Orders.IEquipmentCart, Orders.EquipmentCart>();

@@ -20,6 +20,13 @@ public static class VisitorAddress
         return remote.ToString();
     }
 
+    /// <summary>
+    /// Las redes de confianza tal como llegan de la configuración. Cada valor puede traer varias separadas por coma (así las pasa el compose desde
+    /// <c>RATE_LIMIT_TRUSTED_PROXIES</c>); los espacios y los valores vacíos se ignoran.
+    /// </summary>
+    public static IReadOnlyList<string> SplitEntries(IEnumerable<string>? raw)
+        => (raw ?? []).SelectMany(v => (v ?? "").Split(',')).Select(v => v.Trim()).Where(v => v.Length > 0).ToList();
+
     /// <summary>«10.0.0.0/8» o una dirección sola («10.0.0.1»). Null si no es ninguna de las dos.</summary>
     public static IPNetwork? ParseNetwork(string? text)
     {

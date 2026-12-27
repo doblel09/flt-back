@@ -57,6 +57,9 @@ public interface IFileStore
 
     /// <summary>028.5: las fotos del chatbot de esa conversación sin dueño y creadas después del límite.</summary>
     Task<int> CountUnclaimedChatbotPhotosAsync(Guid apiKeyId, string conversationId, DateTime createdAfterUtc, CancellationToken cancellationToken);
+
+    /// <summary>028.9: las fotos que subió ese visitante anónimo, sin dueño y creadas después del límite.</summary>
+    Task<int> CountUnclaimedVisitorPhotosAsync(string visitor, DateTime createdAfterUtc, CancellationToken cancellationToken);
 }
 
 /// <summary>Quién pide un archivo: lo único que importa es si es del panel (alguna área).</summary>
@@ -64,7 +67,8 @@ public sealed record FileViewer(bool IsPanelUser);
 
 public interface IFileService
 {
-    Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken, ChatbotUploadOrigin? origin = null);
+    /// <remarks><paramref name="visitor"/> (028.9): la dirección de quien sube sin sesión; con ella se limitan las fotos sin reclamar. Panel y chatbot no la usan.</remarks>
+    Task<UploadedFileDto> UploadAsync(FilePurpose purpose, Stream content, string? fileName, CancellationToken cancellationToken, ChatbotUploadOrigin? origin = null, string? visitor = null);
 
     /// <summary>La URL temporal del archivo, si el que pide puede verlo (ARC-02, ARC-03).</summary>
     Task<string> GetReadUrlAsync(Guid id, FileViewer viewer, CancellationToken cancellationToken);

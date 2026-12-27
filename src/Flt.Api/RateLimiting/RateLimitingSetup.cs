@@ -52,6 +52,7 @@ public static class RateLimitingSetup
             o.AddPolicy(RateLimitPolicies.AuthAttempts, c => Window(c, RateLimitPolicies.AuthAttempts, KeyVisitor, visitors.Resolve(c), limits.AuthAttempts));
             o.AddPolicy(RateLimitPolicies.PasswordLink, c => Window(c, RateLimitPolicies.PasswordLink, KeyVisitor, visitors.Resolve(c), limits.PasswordLink));
             o.AddPolicy(RateLimitPolicies.Orders, c => Window(c, RateLimitPolicies.Orders, KeyVisitor, visitors.Resolve(c), limits.Orders));
+            o.AddPolicy(RateLimitPolicies.Uploads, c => Window(c, RateLimitPolicies.Uploads, KeyVisitor, visitors.Resolve(c), limits.Uploads));
             o.AddPolicy(RateLimitPolicies.DraftLinks, c => Window(c, RateLimitPolicies.DraftLinks, KeyVisitor, visitors.Resolve(c), limits.DraftLinks));
             // LIM-01: por clave y conversación, solo con una clave válida. Sin ella, la cabecera X-Conversation-Id no existe
             // para nosotros: la petición es de un visitante.
@@ -79,9 +80,11 @@ public static class RateLimitingSetup
 
                 http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
                 http.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
-                await http.Response.WriteAsJsonAsync(
-                    new ErrorDto(ErrorCodes.TooManyRequests, $"Hiciste muchas solicitudes. Espera {Describe(seconds)} e intenta de nuevo.", new { retryAfterSeconds = seconds }),
-                    cancellationToken);
+                // 028.9 (END-08): la subida anónima tiene su propio código y texto, aprobados por el dueño.
+                var error = http.Items[BlockedItem] is Partition { Policy: RateLimitPolicies.Uploads }
+                    ? new ErrorDto(ErrorCodes.UploadsTooMany, "Subiste muchas fotos en poco tiempo. Intenta de nuevo en un rato.", new { retryAfterSeconds = seconds })
+                    : new ErrorDto(ErrorCodes.TooManyRequests, $"Hiciste muchas solicitudes. Espera {Describe(seconds)} e intenta de nuevo.", new { retryAfterSeconds = seconds });
+                await http.Response.WriteAsJsonAsync(error, cancellationToken);
             };
         });
         return services;

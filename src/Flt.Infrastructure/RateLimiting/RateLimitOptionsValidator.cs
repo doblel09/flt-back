@@ -20,8 +20,9 @@ public sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOption
         Check(failures, nameof(options.ChatbotKey), options.ChatbotKey);
         Check(failures, nameof(options.ChatbotDrafts), options.ChatbotDrafts);
         Check(failures, nameof(options.DraftLinks), options.DraftLinks);
+        Check(failures, nameof(options.Uploads), options.Uploads);
 
-        foreach (var proxy in options.TrustedProxies ?? [])
+        foreach (var proxy in VisitorAddress.SplitEntries(options.TrustedProxies))
             if (VisitorAddress.ParseNetwork(proxy) is null)
                 failures.Add($"RateLimits:TrustedProxies tiene «{proxy}», que no es una dirección ni una red (por ejemplo 10.0.0.0/8).");
 

@@ -24,10 +24,10 @@ public sealed class PublicPickupController(IPickupService pickup) : ControllerBa
 /// <summary>Los puntos de recogida: el administrador los crea y los cambia; el vendedor solo los lee, para elegir de cuál publica horas.</summary>
 [ApiController]
 [Route("v1/panel/pickup-points")]
+[Authorize(Policy = AuthorizationPolicies.CanAccessElectronics)]
 public sealed class PickupPointsController(IPickupService pickup) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = AuthorizationPolicies.CanAccessElectronics)]
     [ProducesResponseType<IReadOnlyList<PickupPointDto>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> List(CancellationToken cancellationToken) => Ok(await pickup.ListAsync(cancellationToken));
 

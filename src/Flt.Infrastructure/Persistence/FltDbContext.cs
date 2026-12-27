@@ -395,6 +395,7 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             e.Property(x => x.ContentType).HasMaxLength(40).IsRequired();
             e.Property(x => x.OwnerKind).HasMaxLength(24);
             e.Property(x => x.UploadConversationId).HasMaxLength(100);
+            e.Property(x => x.UploadedByVisitor).HasMaxLength(64);
             e.HasIndex(x => x.Key).IsUnique();
             // Lo que se consulta: los archivos sin dueño, para borrarlos a las 24 horas.
             e.HasIndex(x => new { x.OwnerId, x.CreatedAtUtc });
@@ -408,6 +409,8 @@ public sealed class FltDbContext(DbContextOptions<FltDbContext> options) : DbCon
             // Un apartado vencido se conserva un rato: confirmarlo después sirve para decir que la hora se ocupó (BOT-07).
             // Por eso el índice no es único: CIT-05 lo garantiza el candado por área.
             e.HasIndex(x => new { x.Area, x.StartUtc });
+            e.Property(x => x.VisitorId).HasMaxLength(64);
+            e.HasIndex(x => new { x.Area, x.VisitorId });
         });
 
         modelBuilder.Entity<AvailabilityBlock>(e =>

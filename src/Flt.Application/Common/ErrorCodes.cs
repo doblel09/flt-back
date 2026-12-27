@@ -81,4 +81,10 @@ public static class ErrorCodes
     public const string DraftLinkInvalid = "ENLACE_NO_VALIDO";
     public const string DraftNotFound = "BORRADOR_NO_ENCONTRADO";
     public const string NoticeNotFound = "AVISO_NO_ENCONTRADO";
+
+    /// <summary>028.9 (END-07): un visitante ya tiene el máximo de horas apartadas en el área.</summary>
+    public const string HoldLimitReached = "APARTADOS_MAXIMOS";
+
+    /// <summary>028.9 (END-08): demasiadas subidas anónimas de fotos en una hora.</summary>
+    public const string UploadsTooMany = "SUBIDAS_DEMASIADAS";
 }

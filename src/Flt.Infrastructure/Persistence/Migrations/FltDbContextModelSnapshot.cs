@@ -110,9 +110,15 @@ namespace Flt.Infrastructure.Persistence.Migrations
                     b.Property<int?>("TravelMinutesBefore")
                         .HasColumnType("integer");
 
+                    b.Property<string>("VisitorId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Area", "StartUtc");
+
+                    b.HasIndex("Area", "VisitorId");
 
                     b.ToTable("SlotHolds", "public");
                 });
@@ -442,6 +448,10 @@ namespace Flt.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("UploadedByApiKeyId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("UploadedByVisitor")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.HasKey("Id");
 

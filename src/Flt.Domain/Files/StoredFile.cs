@@ -24,6 +24,9 @@ public static class FileRules
     /// <summary>028.5: las fotos que el chatbot puede tener sin reclamar por conversación; igual que el máximo de fotos de una orden.</summary>
     public const int MaxUnclaimedChatbotPhotos = 3;
 
+    /// <summary>028.9 (END-08): las fotos sin reclamar que un visitante anónimo puede tener a la vez.</summary>
+    public const int MaxUnclaimedVisitorPhotos = 12;
+
     /// <summary>026: un comprobante pesa hasta 10 MB, igual que una foto.</summary>
     public const long MaxProofBytes = MaxImageBytes;
 
@@ -151,6 +154,9 @@ public sealed class StoredFile
     public Guid? UploadedByApiKeyId { get; private set; }
     public string? UploadConversationId { get; private set; }
 
+    /// <summary>028.9 (END-08): la dirección del visitante que subió la foto sin sesión, solo para contar las que no ha usado. Se borra al asociarla a una orden.</summary>
+    public string? UploadedByVisitor { get; private set; }
+
     public bool IsLinked => OwnerId.HasValue;
 
     /// <summary>028.5: la foto la subió esa clave del chatbot en esa conversación. Solo así entra a un borrador suyo.</summary>
@@ -162,6 +168,8 @@ public sealed class StoredFile
         UploadedByApiKeyId = apiKeyId;
         UploadConversationId = conversationId;
     }
+
+    public void MarkUploadedByVisitor(string visitor) => UploadedByVisitor = visitor;
 
     public bool IsPrivate => Purpose != FilePurpose.ProductPhoto;
 
@@ -193,6 +201,7 @@ public sealed class StoredFile
         OwnerKind = ownerKind;
         OwnerId = ownerId;
         Position = position;
+        UploadedByVisitor = null; // ya no hace falta contarla
     }
 
     /// <summary>Suelta el archivo: queda sin dueño y la limpieza lo borra (IMG-05).</summary>

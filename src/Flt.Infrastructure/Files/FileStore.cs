@@ -42,6 +42,9 @@ public sealed class FileStore(FltDbContext db) : IFileStore
     public Task<int> CountUnclaimedChatbotPhotosAsync(Guid apiKeyId, string conversationId, DateTime createdAfterUtc, CancellationToken cancellationToken)
         => db.Files.CountAsync(f => f.UploadedByApiKeyId == apiKeyId && f.UploadConversationId == conversationId && f.OwnerId == null && f.CreatedAtUtc > createdAfterUtc, cancellationToken);
 
+    public Task<int> CountUnclaimedVisitorPhotosAsync(string visitor, DateTime createdAfterUtc, CancellationToken cancellationToken)
+        => db.Files.CountAsync(f => f.UploadedByVisitor == visitor && f.OwnerId == null && f.CreatedAtUtc > createdAfterUtc, cancellationToken);
+
     private sealed class Scope(IDbContextTransaction transaction) : IExclusiveScope
     {
         public Task CommitAsync(CancellationToken cancellationToken) => transaction.CommitAsync(cancellationToken);

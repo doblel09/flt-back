@@ -1,3 +1,4 @@
+using Flt.Api;
 using Flt.Api.Auth;
 using Flt.Api.Authorization;
 using Flt.Api.Emails;
@@ -78,6 +79,9 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     await scope.ServiceProvider.GetRequiredService<InitialUsersSeeder>().SeedAsync();
 }
 
+// 028.9: avisos de publicación (red del túnel y host permitido) y cabeceras de seguridad en toda respuesta, también las de error.
+ProductionAdvisories.Log(app.Logger, app.Environment, app.Services.GetRequiredService<VisitorResolver>(), app.Configuration["AllowedHosts"]);
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseFltErrorHandling();
 app.UseCors();
 app.UseMiddleware<Flt.Api.Drafts.DraftLinkHeadersMiddleware>(); // 028.5: el enlace de un borrador no se guarda, no se refiere y no se indexa

@@ -20,6 +20,9 @@ public static class RateLimitPolicies
     /// <summary>028.5: crear borradores desde el chatbot, por clave y conversación.</summary>
     public const string ChatbotDrafts = "ChatbotDrafts";
 
+    /// <summary>028.9 (END-08): subir fotos sin sesión (`POST /v1/files`), por visitante.</summary>
+    public const string Uploads = "Uploads";
+
     /// <summary>028.5: abrir el enlace de un borrador, por visitante.</summary>
     public const string DraftLinks = "DraftLinks";
 }

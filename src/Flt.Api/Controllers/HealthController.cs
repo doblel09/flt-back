@@ -1,10 +1,12 @@
 using Flt.Application.Common;
 using Flt.Application.Health;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Flt.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous]
 [Route("v1/health")]
 public sealed class HealthController(IHealthService health) : ControllerBase
 {

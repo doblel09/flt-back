@@ -1,5 +1,5 @@
 # Entorno del backend con un comando:  docker compose --env-file .env -f infra/docker-compose.yml up -d --build --wait
-# Copia .env.example a .env antes. PostgreSQL, Garage y Mailpit solo escuchan en 127.0.0.1.
+# Copia .env.example a .env antes. PostgreSQL, Garage, Mailpit y la API solo escuchan en 127.0.0.1 (la API se abre con API_BIND, ver .env.example).
 name: flt-back
 
 services:
@@ -63,6 +63,13 @@ services:
       # Pruebas desde otro dispositivo de la red (ver docs/correr-en-local.md, sección 11). Por omisión no cambia nada.
       Cors__Origins__1: ${CORS_ORIGIN_LAN:-http://localhost:3000}
       Auth__SecureCookies: ${AUTH_SECURE_COOKIES:-true}
+      # 028.9 (END-01): cloudflared corre en el equipo, fuera de Docker. Su conexión llega a la API desde la puerta de enlace de la red de este
+      # compose (la .1 de la subred fija de abajo), no desde 127.0.0.1. Solo de ahí se acepta CF-Connecting-IP; con eso cada visitante tiene su
+      # propio límite. Una o varias redes separadas por coma. Vacío: los límites son compartidos y la API avisa en el registro (Production).
+      # Cómo comprobarlo: docker network inspect flt-back_default (campo Gateway) debe dar la misma dirección que pones aquí.
+      RateLimits__TrustedProxies__0: ${RATE_LIMIT_TRUSTED_PROXIES:-}
+      # 028.9 (END-11): el nombre de host con el que se llama a la API (por ejemplo api.ejemplo.com; varios, separados por punto y coma). * en desarrollo.
+      AllowedHosts: ${ALLOWED_HOSTS:-*}
       InitialUsers__Administrator__Email: ${INITIAL_ADMIN_EMAIL:?Define INITIAL_ADMIN_EMAIL en .env}
       InitialUsers__Technician__Email: ${INITIAL_TECHNICIAN_EMAIL:?Define INITIAL_TECHNICIAN_EMAIL en .env}
       InitialUsers__Salesperson__Email: ${INITIAL_SALESPERSON_EMAIL:?Define INITIAL_SALESPERSON_EMAIL en .env}
@@ -90,7 +97,16 @@ services:
       # Aviso de orden completada a n8n (028.6). Vacíos: no se envía nada. Con dirección, el secreto es obligatorio y la dirección debe ser https.
       Notices__WebhookUrl: ${NOTICES_WEBHOOK_URL:-}
       Notices__SigningSecret: ${NOTICES_SIGNING_SECRET:-}
-    ports: ["5080:8080"]
+    # 028.9 (END-03): solo local por omisión. Para probar desde otro dispositivo de la red: API_BIND=0.0.0.0 (docs/correr-en-local.md, sección 11).
+    ports: ["${API_BIND:-127.0.0.1}:5080:8080"]
+
+# 028.9 (END-01): subred fija para que RATE_LIMIT_TRUSTED_PROXIES sea estable. La puerta de enlace es la .1. No choca con infra/prod (172.29.77.0/24).
+# Si ya tenías el compose levantado, apágalo (down, sin -v) antes de subirlo de nuevo para que Docker cree la red con esta subred.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.88.0/24
 
 volumes:
   postgres-data:
