@@ -42,7 +42,7 @@ services:
 
   # Prepara Garage una vez (nodo, llave y bucket) y termina. La API espera a que acabe.
   garage-init:
-    image: curlimages/curl:8.11.1
+    image: curlimages/curl:8.24.0
     depends_on: [garage]
     entrypoint: ["/bin/sh", "/init.sh"]
     environment:
@@ -122,7 +122,7 @@ services:
 
   # Herramienta de respaldo y restauración de archivos (rclone hacia Garage). No corre sola: la usan backup.sh y restore.sh.
   s3tools:
-    image: rclone/rclone:1.69.1
+    image: rclone/rclone:1.76.1
     profiles: [tools]
     entrypoint: ["sh"]
     environment:
